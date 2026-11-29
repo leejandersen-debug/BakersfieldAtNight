@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useActionState } from "react";
 import { requestReset, resetPassword, signIn, signUp, type AuthState } from "./auth-actions";
 
-export function SignInForm() {
+export function SignInForm({ signUpOpen }: { signUpOpen: boolean }) {
   const [state, action, pending] = useActionState<AuthState, FormData>(signIn, undefined);
   return (
     <form action={action} className="auth-form">
@@ -18,7 +18,7 @@ export function SignInForm() {
       </label>
       <p className="right"><Link href="/forgot-password">Forgot your password?</Link></p>
       <button className="primary wide" disabled={pending}>{pending ? "Signing in…" : "Sign in"}</button>
-      <p className="muted center">New here? <Link href="/signup">Create an account</Link></p>
+      {signUpOpen && <p className="muted center">New here? <Link href="/signup">Create an account</Link></p>}
     </form>
   );
 }

@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Analytics } from "@vercel/analytics/next";
 import { switchUser } from "./actions";
 import { resendVerification, signOut } from "./auth-actions";
+import { signUpOpen } from "@/lib/auth";
 import { withUser } from "@/lib/db";
 import { dbProblem } from "@/lib/db-status";
 import { listProfiles, type Profile } from "@/lib/queries";
@@ -36,7 +37,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
               ) : (
                 <>
                   <Link className="button ghost" href="/signin">Sign in</Link>
-                  <Link className="button accent" href="/signup">Create account</Link>
+                  {signUpOpen() && <Link className="button accent" href="/signup">Create account</Link>}
                 </>
               )}
             </div>

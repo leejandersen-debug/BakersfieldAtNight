@@ -9,6 +9,11 @@ export const SESSION_COOKIE = "bakersfield_session";
 export const SESSION_DAYS = 30;
 export const MIN_PASSWORD = 10;
 
+// New accounts can be created only under `next dev`. The first account becomes the administrator,
+// so on a live site a stranger could claim it. Deliberately not a setting: nothing on the
+// host can turn it on. The signUp action checks this itself; hiding the page isn't enough.
+export const signUpOpen = () => process.env.NODE_ENV === "development";
+
 function scrypt(password: string, salt: Buffer, keylen: number, opts: ScryptOptions): Promise<Buffer> {
   return new Promise((resolve, reject) =>
     scryptCb(password, salt, keylen, opts, (err, key) => (err ? reject(err) : resolve(key))));

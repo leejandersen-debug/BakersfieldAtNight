@@ -31,7 +31,8 @@ export const pool = process.env.DATABASE_URL
 if (pool) attachDatabasePool(pool);
 
 // Runs fn in one transaction as the given user, with row-level security applied:
-// "set local role app_rw" drops the owner's RLS bypass, and app.user_id is what the policies
+// "set local role app_rw" takes on that role's access (and drops the RLS bypass when a local
+// connection uses the owner). app.user_id is what the policies
 // read through app_user(). Both reset when the transaction ends, so pooled connections stay clean.
 export async function withUser<T>(userId: string | null, fn: (client: PoolClient) => Promise<T>): Promise<T> {
   if (!pool) throw new Error("DATABASE_URL is not set");

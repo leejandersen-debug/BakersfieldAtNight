@@ -4,7 +4,8 @@ import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import type { PoolClient } from "pg";
 import {
-  dummyHash, hashPassword, MIN_PASSWORD, newSessionToken, SESSION_COOKIE, SESSION_DAYS, tokenHash, verifyPassword,
+  dummyHash, hashPassword, MIN_PASSWORD, newSessionToken, SESSION_COOKIE, SESSION_DAYS, signUpOpen, tokenHash,
+  verifyPassword,
 } from "@/lib/auth";
 import { withUser } from "@/lib/db";
 import { appUrl, emailBody, EmailError, emailFrom, sendEmail } from "@/lib/email";
@@ -85,6 +86,11 @@ const USERNAME = /^[A-Za-z0-9_.-]{3,30}$/;
 // ── Sign up ─────────────────────────────────────────────────
 
 export async function signUp(_prev: AuthState, fd: FormData): Promise<AuthState> {
+  // First, before reading the form or using the database: anyone can call this action directly.
+  if (!signUpOpen()) {
+    log.warn("sign_up_refused", {});
+    return { error: "Sign-up is closed." };
+  }
   const values = {
     display_name: text(fd, "display_name") ?? "",
     username: text(fd, "username") ?? "",

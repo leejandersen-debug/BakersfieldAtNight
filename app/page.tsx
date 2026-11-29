@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { SignInForm } from "./auth-forms";
 import { HealthStatus } from "./health-status";
+import { signUpOpen } from "@/lib/auth";
 import { withUser } from "@/lib/db";
 import { dbProblem } from "@/lib/db-status";
 import { listProfiles } from "@/lib/queries";
@@ -13,7 +14,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ w
 
   if (!me) {
     return (
-      <main className="auth-page"><SignInForm /></main>
+      <main className="auth-page"><SignInForm signUpOpen={signUpOpen()} /></main>
     );
   }
 
