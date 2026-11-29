@@ -1,0 +1,10 @@
+{
+  "name": "bakersfield-door",
+  "private": true,
+  "type": "module",
+  "engines": { "node": "24.x" },
+  "dependencies": {
+    "@vercel/functions": "^3.10.3",
+    "pg": "^8.23.1"
+  }
+}

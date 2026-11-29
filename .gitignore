@@ -1,0 +1,17 @@
+node_modules
+.next
+next-env.d.ts
+*.tsbuildinfo
+.vercel
+.env*
+!.env.example
+
+# macOS folder metadata
+.DS_Store
+
+# Prompt log: local document only, never committed
+prompt.txt
+prompt1.txt
+
+# Builder checklist: local document only, never committed
+Builder Checklist/

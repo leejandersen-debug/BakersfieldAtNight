@@ -1,0 +1,42 @@
+{
+  "name": "bakersfield-at-night",
+  "private": true,
+  "engines": {
+    "node": "24.x"
+  },
+  "scripts": {
+    "dev": "next dev --port 3005",
+    "build": "next build",
+    "start": "next start",
+    "typecheck": "tsc --noEmit",
+    "migrate:dev": "node --env-file=.env.development.local scripts/assert-dev-branch.mjs && node --env-file=.env.development.local node_modules/node-pg-migrate/bin/node-pg-migrate.js -m migrations -d DATABASE_URL_UNPOOLED --check-order up",
+    "migrate:dev:down": "node --env-file=.env.development.local scripts/assert-dev-branch.mjs && node --env-file=.env.development.local node_modules/node-pg-migrate/bin/node-pg-migrate.js -m migrations -d DATABASE_URL_UNPOOLED --check-order down",
+    "migrate:create": "node-pg-migrate -m migrations -j sql create"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.2",
+    "@types/pg": "^8.23.1",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "neonctl": "^8.11.1",
+    "node-pg-migrate": "^9.0.0",
+    "typescript": "^5.9.3",
+    "vercel": "^65.2.0"
+  },
+  "dependencies": {
+    "@opentelemetry/api": "^1.9.1",
+    "@opentelemetry/context-async-hooks": "^3.0.0",
+    "@opentelemetry/sdk-trace-base": "^2.12.0",
+    "@vercel/analytics": "^2.0.1",
+    "@vercel/functions": "^3.10.3",
+    "next": "^16.4.6",
+    "pg": "^8.23.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "overrides": {
+    "@vercel/functions": {
+      "zod": "^4.6.7"
+    }
+  }
+}
