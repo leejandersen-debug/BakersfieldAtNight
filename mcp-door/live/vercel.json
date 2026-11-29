@@ -1,4 +1,5 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "rewrites": [{ "source": "/(.*)", "destination": "/api/mcp" }]
+  "outputDirectory": "public",
+  "routes": [{ "src": "/.*", "dest": "/api/mcp" }]
 }
