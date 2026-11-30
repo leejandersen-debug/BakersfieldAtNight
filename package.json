@@ -11,6 +11,10 @@
     "typecheck": "tsc --noEmit",
     "migrate:dev": "node --env-file=.env.development.local scripts/assert-dev-branch.mjs && node --env-file=.env.development.local node_modules/node-pg-migrate/bin/node-pg-migrate.js -m migrations -d DATABASE_URL_UNPOOLED --check-order up",
     "migrate:dev:down": "node --env-file=.env.development.local scripts/assert-dev-branch.mjs && node --env-file=.env.development.local node_modules/node-pg-migrate/bin/node-pg-migrate.js -m migrations -d DATABASE_URL_UNPOOLED --check-order down",
+    "load:sample:dev": "node --env-file=.env.development.local scripts/load-sample.mjs dev",
+    "load:test:dev": "node --env-file=.env.development.local scripts/load-test.mjs dev",
+    "load:sample:main": "node --env-file=../.neon-main-owner.env scripts/load-sample.mjs main",
+    "load:test:main": "node --env-file=../.neon-main-owner.env scripts/load-test.mjs main",
     "migrate:create": "node-pg-migrate -m migrations -j sql create"
   },
   "devDependencies": {

@@ -20,4 +20,5 @@ async function knock(label, { auth, body }) {
 
 await knock("Knock 1: stranger, nothing attached, asks for the menu", { body: rpc("tools/list") });
 await knock("Knock 2: stranger, a made-up token", { auth: "Bearer not-the-token-0000000000000000000000000000", body: rpc("tools/list") });
-await knock("Knock 3: my token, the menu (what abilities exist?)", { auth: mine, body: rpc("tools/list") });
+await knock("Knock 3: stranger, nothing attached, tries to read the events", { body: rpc("tools/call", { name: "read_unsorted", arguments: {} }) });
+await knock("Knock 4: my token, the menu (what abilities exist?)", { auth: mine, body: rpc("tools/list") });
