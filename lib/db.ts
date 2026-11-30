@@ -5,7 +5,7 @@ import { attachDatabasePool } from "@vercel/functions";
 // cold start. Saying verify-full explicitly keeps the same behavior and silences the warning.
 // A malformed string is passed through untouched: URL's parse error carries the full input,
 // password included, and would end up in the logs.
-function withVerifyFull(connectionString: string) {
+export function withVerifyFull(connectionString: string) {
   let url: URL;
   try {
     url = new URL(connectionString);

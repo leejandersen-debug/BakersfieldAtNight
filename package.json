@@ -15,6 +15,8 @@
     "load:test:dev": "node --env-file=.env.development.local scripts/load-test.mjs dev",
     "load:sample:main": "node --env-file=../.neon-main-owner.env scripts/load-sample.mjs main",
     "load:test:main": "node --env-file=../.neon-main-owner.env scripts/load-test.mjs main",
+    "status:key:local": "node scripts/copy-status-key.mjs .env.development.local",
+    "status:key:live": "node scripts/copy-status-key.mjs ../.bakersfield-status.env",
     "migrate:create": "node-pg-migrate -m migrations -j sql create"
   },
   "devDependencies": {
