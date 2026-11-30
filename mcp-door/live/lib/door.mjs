@@ -2,6 +2,8 @@
 //
 // Lock one: every request must carry "Authorization: Bearer <DOOR_TOKEN>". Anything else gets
 //   401 {"error":"unauthorized"} and nothing more: no tool list, no service name, no detail.
+//   Each refused visit gets one log line, with nothing about the visitor or what they tried.
+//   If logging fails, the reply is still that 401.
 // Lock two: the token maps to exactly one account (DOOR_ACCOUNT_ID), and no input can name
 //   another. It must be set, but it doesn't control which events can be read.
 //
@@ -11,8 +13,8 @@
 //   DOOR_TOKEN         the long random credential callers must present (at least 32 characters)
 //   DOOR_ACCOUNT_ID    the account id the token maps to
 //
-// The one ability runs one database function as role worker_door, which can't open any table.
-// That function saves a log line with every read, so the connection can't be read-only.
+// The door runs two database functions as role worker_door, which can't open any table. One reads
+// events and logs the read. The other logs a refused visit. So the connection can't be read-only.
 
 import { createHash, timingSafeEqual } from "node:crypto";
 import pg from "pg";
@@ -54,26 +56,28 @@ function withVerifyFull(connectionString) {
   }
 }
 
-let pool = null;
-export function getPool() {
-  if (!pool && process.env.DOOR_DATABASE_URL) {
-    pool = new pg.Pool({
-      connectionString: withVerifyFull(process.env.DOOR_DATABASE_URL),
-      max: 3,
-      idleTimeoutMillis: 30000,
-      allowExitOnIdle: true,
-      connectionTimeoutMillis: 10000,
-      query_timeout: 15000,
-      application_name: "bakersfield-door",
-    });
-    pool.on("error", (err) => log("idle client error:", err.code ?? "no code"));
-  }
+function makePool() {
+  if (!process.env.DOOR_DATABASE_URL) return null;
+  const pool = new pg.Pool({
+    connectionString: withVerifyFull(process.env.DOOR_DATABASE_URL),
+    max: 3,
+    idleTimeoutMillis: 30000,
+    allowExitOnIdle: true,
+    connectionTimeoutMillis: 10000,
+    query_timeout: 15000,
+    application_name: "bakersfield-door",
+  });
+  pool.on("error", (err) => log("idle client error:", err.code ?? "no code"));
   return pool;
 }
 
-// Returns the events only after the database confirms the commit, which also saves the log line.
-async function readUnsorted() {
-  const db = getPool();
+// Separate pools, so refused visits can't use up the connections the worker's reads need.
+const readPool = makePool();
+const refusalPool = makePool();
+export const pools = [readPool, refusalPool].filter(Boolean);
+
+// Runs one statement as worker_door. Returns its rows only after the database confirms the commit.
+async function asWorkerDoor(db, sql) {
   if (!db) throw new Error("DOOR_DATABASE_URL is not set");
   const client = await db.connect();
   const onError = () => {}; // a dropped connection also fails the query below
@@ -84,15 +88,30 @@ async function readUnsorted() {
     // Set here, not when connecting: a pooled address may not accept it as a startup setting.
     await client.query("set local statement_timeout = '10s'");
     await client.query("set local role worker_door");
-    const { rows } = await client.query("select read_unsorted() as events");
+    const { rows } = await client.query(sql);
     const done = await client.query("commit");
     // Postgres answers a commit with ROLLBACK, not an error, if the transaction had failed.
     if (done.command !== "COMMIT") throw new Error("the commit was not confirmed");
     failed = false;
-    return { events: rows[0].events };
+    return rows;
   } finally {
     client.release(failed); // true closes the connection, which undoes anything unfinished
     if (!failed) client.off("error", onError); // a closing connection keeps it, in case of a late error
+  }
+}
+
+// The database saves the read's log line in the same transaction.
+async function readUnsorted() {
+  const rows = await asWorkerDoor(readPool, "select read_unsorted() as events");
+  return { events: rows[0].events };
+}
+
+// Tries once, so one visit can't add two lines. Never throws. Only the error code goes to the output.
+async function logRefused() {
+  try {
+    await asWorkerDoor(refusalPool, "select log_door_refused()");
+  } catch (e) {
+    log("refused visit not logged:", e?.code ?? "no code");
   }
 }
 
@@ -159,8 +178,25 @@ function authorized(request) {
   return timingSafeEqual(sha256(m[1]), TOKEN_HASH);
 }
 
-export async function handleRequest(request) {
-  if (!authorized(request)) return json(401, { error: "unauthorized" });
+// The longest a refused visitor waits for the log line. The save can still finish after the reply.
+const REFUSAL_WAIT_MS = 3000;
+
+async function refuse(keepAlive) {
+  const saving = logRefused();
+  try {
+    keepAlive(saving);
+  } catch {
+    // Still refuse. The save goes on, but Vercel might stop it after the reply.
+  }
+  let timer;
+  await Promise.race([saving, new Promise((done) => { timer = setTimeout(done, REFUSAL_WAIT_MS); })]);
+  clearTimeout(timer);
+  return json(401, { error: "unauthorized" });
+}
+
+// keepAlive(promise) asks the host to keep running until the promise settles (Vercel's waitUntil).
+export async function handleRequest(request, keepAlive = () => {}) {
+  if (!authorized(request)) return refuse(keepAlive);
 
   if (request.method !== "POST") return new Response(null, { status: 405, headers: { allow: "POST" } });
 

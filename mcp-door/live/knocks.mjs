@@ -1,5 +1,6 @@
 // The lock checks: node --env-file=<file with DOOR_TOKEN> mcp-door/live/knocks.mjs <door url>
 // Prints each request's status and full body. Never prints the token.
+// Each refused knock (1 to 3) adds one permanent log line.
 const url = process.argv[2];
 const token = process.env.DOOR_TOKEN;
 if (!url || !token) { console.error("usage: DOOR_TOKEN=... node knocks.mjs <url>"); process.exit(2); }
