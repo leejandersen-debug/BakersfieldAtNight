@@ -12,6 +12,7 @@ export type LogLine = {
   row_count: number | null;
   event_id: number | null;
   placement: string | null;
+  flag?: string | null; // missing until migration ten has run
 };
 
 // The status page's own login (status_login). It never falls back to the app's DATABASE_URL.

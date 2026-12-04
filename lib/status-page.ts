@@ -87,6 +87,7 @@ function row(line: LogLine): string {
     line.row_count === null ? "" : `${line.row_count} ${line.row_count === 1 ? "row" : "rows"}`,
     line.event_id === null ? "" : `event ${line.event_id}`,
     line.placement ?? "",
+    line.flag ? `flag: ${line.flag}` : "",
   ].filter(Boolean).join(", ");
   const cells = [bakersfieldTime.format(new Date(line.at)), line.actor, line.action, line.target, details];
   return `<tr>${cells.map((cell) => `<td>${escape(cell)}</td>`).join("")}</tr>`;

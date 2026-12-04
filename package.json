@@ -17,6 +17,9 @@
     "load:test:main": "node --env-file=../.neon-main-owner.env scripts/load-test.mjs main",
     "status:key:local": "node scripts/copy-status-key.mjs .env.development.local",
     "status:key:live": "node scripts/copy-status-key.mjs ../.bakersfield-status.env",
+    "sort:dev": "node --env-file=.env.development.local scripts/run-sorter.mjs real",
+    "sort:dev:lockcheck": "node --env-file=.env.development.local scripts/run-sorter.mjs lockcheck",
+    "sort:dev:practice": "node --env-file=.env.development.local scripts/run-sorter.mjs practice",
     "migrate:create": "node-pg-migrate -m migrations -j sql create"
   },
   "devDependencies": {
