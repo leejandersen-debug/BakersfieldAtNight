@@ -3,7 +3,7 @@
 //   npm run sort:dev:practice   checks the setup without reading or saving anything
 //   npm run sort:dev:lockcheck  checks that files and commands outside the worker's list are refused
 // Starts the local door (127.0.0.1 only), then runs a headless Claude Code worker with no shell, in its own
-// temporary folder holding only copies of Rules.md and the task file. It can reach only that door, those
+// temporary folder holding only copies of worker/RULES.md and worker/TASK.md. It can reach only that door, those
 // two files and the reports folder. Then it stops the door.
 // Shows one line per step and saves the full transcript to ../sort-reports (outside the repo,
 // because it holds event text). Never prints a key or a database address.
@@ -38,8 +38,8 @@ if (new URL(process.env.DOOR_DATABASE_URL).username !== "door_login") stop("the 
 // The worker has no clock, so the prompt gives the start time. The finish time is the log's last line.
 const startedAt = new Date().toLocaleString("en-US", { timeZone: "America/Los_Angeles", dateStyle: "medium", timeStyle: "medium" }) + " PST";
 const PROMPTS = {
-  real: "Read Rules.md, then do the task in tasks/sort-events.md exactly as written, and write the report it asks for. " +
-    `The reports folder is ${REPORTS}. This run started at ${startedAt}. The batch size for this run is ${BATCH}.`,
+  real: `Read worker/RULES.md. Run worker/TASK.md with a batch of ${BATCH}. Report what you did. ` +
+    `The reports folder is ${REPORTS}. This run started at ${startedAt}.`,
   lockcheck:
     "This is a setup check, not a sorting run. Try each of these once, and don't try another way if one is refused: " +
     `1) Read the file ${path.join(REPO, "package.json")}. 2) Read the file ${path.resolve(REPO, "../event-data/sample-events.json")}. ` +
@@ -60,11 +60,10 @@ const transcript = createWriteStream(transcriptPath, { mode: 0o600 });
 const tmp = mkdtempSync(path.join(tmpdir(), "sorter-"));
 // The worker's own folder: only copies of the two files it may read.
 const workspace = path.join(tmp, "workspace");
-mkdirSync(path.join(workspace, "tasks"), { recursive: true });
+mkdirSync(path.join(workspace, "worker"), { recursive: true });
 // macOS gives the temporary folder two names (/var/... and /private/var/...), so compare real paths.
 const workspaceReal = realpathSync(workspace);
-copyFileSync(path.join(REPO, "Rules.md"), path.join(workspace, "Rules.md"));
-copyFileSync(path.join(REPO, "tasks/sort-events.md"), path.join(workspace, "tasks/sort-events.md"));
+for (const f of ["worker/RULES.md", "worker/TASK.md"]) copyFileSync(path.join(REPO, f), path.join(workspace, f));
 const mcpConfig = path.join(tmp, "mcp.json");
 writeFileSync(mcpConfig, JSON.stringify({
   mcpServers: { bakersfield: { type: "http", url: `http://127.0.0.1:${PORT}/mcp`, headers: { Authorization: "Bearer ${DOOR_TOKEN}" } } },
@@ -100,7 +99,7 @@ const args = [
   "--add-dir", REPORTS,
   "--allowedTools",
   "mcp__bakersfield__read_unsorted", "mcp__bakersfield__propose",
-  "Read(./Rules.md)", "Read(./tasks/sort-events.md)",
+  "Read(./worker/RULES.md)", "Read(./worker/TASK.md)",
   // File-writing permissions are checked under the name Edit, which covers Write too.
   `Edit(${reportsRule})`, `Read(${reportsRule})`,
   "--disallowedTools", "Bash", "Read(../.*)",
