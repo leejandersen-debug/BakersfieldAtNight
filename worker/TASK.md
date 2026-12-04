@@ -7,7 +7,7 @@ Each Sunday, Lee loads a made-up list of up to 100 Bakersfield evening events, d
 2. Check that the door's ability list has exactly `read_unsorted` and `propose`. If it doesn't, stop and report.
 3. Call `read_unsorted` once. It returns the oldest group of events that still needs sorting, or an empty list.
    - An empty list means nothing to sort. Write the report saying so. That's a finished run, not a failure.
-   - Record the number of events returned and how many have `needs_sorting` true. Events with `needs_sorting` false are there only for the duplicate check; never propose for them.
+   - Record the number of events returned and how many have `needs_sorting` true. Events with `needs_sorting` false are there for the duplicate check and the highlight ranking; never propose for them.
 4. Decide every event that needs sorting before saving anything:
    1. Flags first: suspicious, then unclear, using the rules and their edges.
    2. Then leave-off.
