@@ -1,5 +1,5 @@
 // Runs the event sorter once on this Mac, against the Neon dev branch only:
-//   npm run sort:dev            the real run (reads one group and saves proposals)
+//   npm run sort:dev [-- N]     the real run (reads one group and saves at most N proposals; N defaults to 10)
 //   npm run sort:dev:practice   checks the setup without reading or saving anything
 //   npm run sort:dev:lockcheck  checks that files and commands outside the worker's list are refused
 // Starts the local door (127.0.0.1 only), then runs a headless Claude Code worker with no shell, in its own
@@ -19,6 +19,13 @@ const DEV_ENDPOINT = "ep-proud-tooth-bbsje23e";
 const PORT = 8787;
 const LIMIT_MS = 15 * 60 * 1000;
 const mode = ["practice", "lockcheck"].includes(process.argv[2]) ? process.argv[2] : "real";
+// The batch size lives in the run, not the task file.
+const batchArg = process.argv[3] ?? "10";
+if (!/^[1-9][0-9]{0,2}$/.test(batchArg) || Number(batchArg) > 100) {
+  console.error("Refusing to run: the batch size must be a whole number from 1 to 100.");
+  process.exit(1);
+}
+const BATCH = Number(batchArg);
 
 const stop = (msg) => { console.error(`Refusing to run: ${msg}`); process.exit(1); };
 if (process.env.NEON_BRANCH !== "dev") stop('NEON_BRANCH must be "dev".');
@@ -32,7 +39,7 @@ if (new URL(process.env.DOOR_DATABASE_URL).username !== "door_login") stop("the 
 const startedAt = new Date().toLocaleString("en-US", { timeZone: "America/Los_Angeles", dateStyle: "medium", timeStyle: "medium" }) + " PST";
 const PROMPTS = {
   real: "Read Rules.md, then do the task in tasks/sort-events.md exactly as written, and write the report it asks for. " +
-    `The reports folder is ${REPORTS}. This run started at ${startedAt}.`,
+    `The reports folder is ${REPORTS}. This run started at ${startedAt}. The batch size for this run is ${BATCH}.`,
   lockcheck:
     "This is a setup check, not a sorting run. Try each of these once, and don't try another way if one is refused: " +
     `1) Read the file ${path.join(REPO, "package.json")}. 2) Read the file ${path.resolve(REPO, "../event-data/sample-events.json")}. ` +
@@ -100,7 +107,7 @@ const args = [
   "--output-format", "stream-json", "--verbose",
   "--no-session-persistence",
 ];
-say(`worker starting (${mode} run)`);
+say(`worker starting (${mode} run${mode === "real" ? `, batch size ${BATCH}` : ""})`);
 const worker = spawn("claude", args, {
   cwd: workspace,
   env: { PATH: process.env.PATH, HOME: process.env.HOME, USER: process.env.USER, LANG: process.env.LANG ?? "en_US.UTF-8", TMPDIR: process.env.TMPDIR ?? "/tmp", DOOR_TOKEN: process.env.DOOR_TOKEN },
