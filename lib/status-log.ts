@@ -17,6 +17,7 @@ export type LogLine = {
   before_value?: string | null;
   after_value?: string | null;
   status_code?: number | null;
+  refused_why?: string | null; // missing until migration thirteen has run
 };
 
 // One card on the pending list. Behind the status key only; never sent to Discord or the log.

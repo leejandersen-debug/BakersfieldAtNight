@@ -104,6 +104,7 @@ function row(line: LogLine): string {
     line.proposal_id == null ? "" : `P-${line.proposal_id}`,
     line.before_value == null ? "" : `${line.before_value} → ${line.after_value}`,
     line.status_code == null ? "" : `status ${line.status_code}`,
+    line.refused_why ? `refused: ${line.refused_why}` : "",
   ].filter(Boolean).join(", ");
   const cells = [bakersfieldTime.format(new Date(line.at)), line.actor, line.action, line.target, details];
   // A repeat that changed nothing (duplicate proposal, repeat Approve or Reject) shows in green.
