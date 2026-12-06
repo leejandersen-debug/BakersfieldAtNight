@@ -149,12 +149,28 @@ function decidedRow(a: Approval): string {
   return `<tr>${cells.map((cell) => `<td>${escape(cell)}</td>`).join("")}</tr>`;
 }
 
+// A rejected event that still has no placement: Lee said no to the worker's answer, so it needs
+// Lee's. Shown until it has a placement or its date has passed. No buttons yet: placement buttons
+// come with the flagged-event ones in a later session.
+function needsYouCard(a: Approval): string {
+  return `<article class="card">
+<p class="muted">${escape(proposalLabel(a))} · rejected ${a.decided_at ? escape(bakersfieldTime.format(new Date(a.decided_at))) : ""}</p>
+<p class="what">You rejected: ${escape(a.flag ? `flag: ${a.flag}` : a.placement)}</p>
+<p>${escape(a.name)}</p>
+<p class="muted">${escape(when(a.event_date, a.start_time))} · ${escape(a.venue ?? "no venue")}</p>
+<p class="muted">The worker won&#39;t propose for it again. Placing it yourself comes in a later session.</p>
+</article>`;
+}
+
 function approvalsSection(approvals: Approval[]): string {
   const pending = approvals.filter((a) => a.status === "pending");
-  const decided = approvals.filter((a) => a.status !== "pending");
+  const needsYou = approvals.filter((a) => a.status === "rejected" && a.needs_you);
+  const decided = approvals.filter((a) => a.status !== "pending" && !a.needs_you);
   return `<section>
 <h2>Waiting for you: ${pending.length}</h2>
 ${pending.length === 0 ? "<p>Nothing is waiting.</p>" : pending.map(card).join("\n")}
+${needsYou.length === 0 ? "" : `<h2>Rejected, needs you: ${needsYou.length}</h2>
+${needsYou.map(needsYouCard).join("\n")}`}
 ${decided.length === 0 ? "" : `<h2>Decided in the last 7 days</h2>
 <div class="scroll"><table>
 <thead><tr><th>Proposal</th><th>Event</th><th>Proposed</th><th>Decision</th><th>Bakersfield time</th></tr></thead>
@@ -184,9 +200,9 @@ export function resultLine(r: DecisionResult): { changed: boolean; text: string 
     case "rejected":
       return { changed: true, text: `Proposal ${proposalLabel(r)} rejected: event #${r.event_id} stays off the list.` };
     case "already-approved":
-      return { changed: false, text: `Proposal ${proposalLabel(r)} was already approved. Nothing changed.` };
+      return { changed: false, text: `Proposal ${proposalLabel(r)} was already approved. Nothing changed. The repeat was logged.` };
     case "already-rejected":
-      return { changed: false, text: `Proposal ${proposalLabel(r)} was already rejected. Nothing changed.` };
+      return { changed: false, text: `Proposal ${proposalLabel(r)} was already rejected. Nothing changed. The repeat was logged.` };
     default:
       return { changed: false, text: `Nothing changed: ${r.why ?? "the request was refused."}` };
   }

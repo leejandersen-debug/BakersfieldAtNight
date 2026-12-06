@@ -63,9 +63,10 @@ const TOOLS = [
     name: "request_review",
     description:
       "Asks Lee to review the pending proposals. Call it once, at the end of a run, after your proposals are saved. " +
-      "Takes no inputs: the door writes the message itself, listing every pending proposal by number only, and " +
-      "posts it to Lee's private Discord channel. Answers sent (with how many proposals were listed), " +
-      "nothing-pending (no message sent), or failed (not sent; logged). Every call is logged. " +
+      "Takes no inputs: the door writes the message itself, listing by number only the pending proposals that " +
+      "weren't in an earlier message, and posts it to Lee's private Discord channel. Answers sent (with how many " +
+      "new proposals were listed), nothing-new or nothing-pending (no message sent), or failed (not sent; logged; " +
+      "the proposals stay unannounced for the next run). Every call is logged. " +
       "Don't repeat it after sent or failed: a person checks failures.",
     inputSchema: { type: "object", properties: {}, additionalProperties: false },
   },
@@ -164,22 +165,24 @@ async function logNotifyFailed(status) {
   }
 }
 
-// Lists the pending proposals (the database logs the request), then posts the message.
-// A failed post is logged by status code and answered as "failed", not as an error, so the
-// worker doesn't retry and send a second message.
+// Lists the pending proposals not announced before (the database logs the request), posts the
+// message, and only then marks them announced, so a proposal is in one message, never two, and a
+// failed post loses nothing. A failed post is logged by status code and answered as "failed", not
+// as an error, so the worker doesn't retry and send a second message.
 async function requestReview() {
-  const rows = await asWorkerDoor(readPool, "select review_summary() as pending");
-  const pending = rows[0].pending;
-  if (pending.length === 0) return { result: "nothing-pending", proposals: 0 };
+  const rows = await asWorkerDoor(readPool, "select review_summary() as summary");
+  const { new: pending, waiting } = rows[0].summary;
+  if (waiting === 0) return { result: "nothing-pending", proposals: 0 };
+  if (pending.length === 0) return { result: "nothing-new", proposals: 0, waiting };
   const link = statusPageUrl();
   if (!link) {
     log("review message not sent: APP_URL is missing or not a bare https address");
     await logNotifyFailed(null);
     return { result: "failed", proposals: pending.length, messages_sent: 0 };
   }
-  const messages = reviewMessages(pending, link);
+  const messages = reviewMessages(pending, link, waiting);
   let sent = 0;
-  for (const text of messages) {
+  for (const { text, ids } of messages) {
     let failure = null;
     const r = await postToDiscord(text, { onFailure: (d) => { failure = d; log("review message not sent:", JSON.stringify(d)); } });
     if (!r.ok) {
@@ -187,8 +190,14 @@ async function requestReview() {
       return { result: "failed", proposals: pending.length, messages_sent: sent, messages: messages.length };
     }
     sent++;
+    try {
+      await asWorkerDoor(readPool, "select mark_announced($1::bigint[])", [ids]);
+    } catch (e) {
+      // The message went out; at worst these proposals are listed again next time.
+      log("announced mark not saved:", e?.code ?? "no code");
+    }
   }
-  return { result: "sent", proposals: pending.length, messages: sent };
+  return { result: "sent", proposals: pending.length, waiting, messages: sent };
 }
 
 // Tries once, so one visit can't add two lines. Never throws. Only the error code goes to the output.

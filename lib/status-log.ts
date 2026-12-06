@@ -28,6 +28,7 @@ export type Approval = {
   reason: string;
   status: "pending" | "approved" | "rejected";
   decided_at: string | null;
+  needs_you?: boolean; // missing until migration twelve has run
   batch_date: string;
   name: string;
   event_date: string | null;

@@ -15,7 +15,7 @@ Each Sunday, Lee loads a made-up list of up to 100 Bakersfield evening events, d
 5. Save decisions with `propose`, for at most the batch size given in your prompt (10 if none is given): the events that need sorting, in id order. Leave the rest for the next run, unsaved. For each one, give the event's id, exactly one placement or flag, and a reason of one line (200 characters at most) in your own words. Name other events by id only.
    - `saved` and `already-saved` both mean it's saved.
    - `Refused`: rewrite the reason once if that's what it names, then try again. If it's refused again, or for any other reason, save nothing for that event and put it in the report.
-6. Call `request_review` once, after the last proposal is saved, even if nothing new was saved this run. It takes no inputs: the door writes the message to Lee itself. Record its answer (`sent` with how many proposals it listed, `nothing-pending`, or `failed`). Never call it again after `sent` or `failed`.
+6. Call `request_review` once, after the last proposal is saved, even if nothing new was saved this run. It takes no inputs: the door writes the message to Lee itself. Record its answer (`sent` with how many new proposals it listed, `nothing-new`, `nothing-pending`, or `failed`). Never call it again after `sent` or `failed`.
 7. Write the report.
 
 ## Limits
