@@ -18,6 +18,9 @@ table { width: 100%; border-collapse: collapse; font: 14px/1.5 ui-monospace, mon
 th, td { padding: .5rem .75rem .5rem 0; border-bottom: 1px solid var(--line); text-align: left; white-space: nowrap; }
 th { color: var(--muted); font-weight: 600; }
 tr.ignored td { color: var(--green); }
+tr.page td { color: var(--red); }
+.lastrun { margin: 0 0 1.5rem; font-size: 1.1rem; font-weight: 600; }
+.lastrun.stale { color: var(--red); }
 form { display: grid; gap: .5rem; max-width: 24rem; }
 input, button { width: 100%; padding: .6rem; border: 1px solid var(--line); border-radius: 6px; font: inherit; }
 input { background: var(--box); color: var(--text); }
@@ -105,11 +108,14 @@ function row(line: LogLine): string {
     line.before_value == null ? "" : `${line.before_value} → ${line.after_value}`,
     line.status_code == null ? "" : `status ${line.status_code}`,
     line.refused_why ? `refused: ${line.refused_why}` : "",
+    line.page_kind ? `page: ${line.page_kind}` : "",
   ].filter(Boolean).join(", ");
   const cells = [bakersfieldTime.format(new Date(line.at)), line.actor, line.action, line.target, details];
   // A repeat that changed nothing (duplicate proposal, repeat Approve or Reject) shows in green.
   const ignored = ["propose-duplicate", "approve-replay", "reject-replay"].includes(line.action);
-  return `<tr${ignored ? ' class="ignored"' : ""}>${cells.map((cell) => `<td>${escape(cell)}</td>`).join("")}</tr>`;
+  // A page to the alerts channel shows in red.
+  const paged = line.action.startsWith("page-");
+  return `<tr${ignored ? ' class="ignored"' : paged ? ' class="page"' : ""}>${cells.map((cell) => `<td>${escape(cell)}</td>`).join("")}</tr>`;
 }
 
 // "2026-12-01" and "19:00" -> "Tue, Dec 1, 7:00 PM". Missing parts are said plainly.
@@ -184,7 +190,31 @@ ${decided.map(decidedRow).join("\n")}
 </section>`;
 }
 
-export const logPage = (lines: LogLine[], approvals: Approval[] = []) => page(200, "Event Sorter", `<h1>Event Sorter</h1>
+// The line for the problem nothing else can catch: a run that never started sends nothing.
+// Red when the newest run is older than LAST_RUN_STALE_HOURS (26 by default: a daily run plus slack).
+function staleHours(): number {
+  const n = Number(process.env.LAST_RUN_STALE_HOURS);
+  return Number.isFinite(n) && n > 0 && n <= 24 * 30 ? n : 26;
+}
+
+function ago(ms: number): string {
+  const minutes = Math.floor(ms / 60000);
+  if (minutes < 1) return "just now";
+  if (minutes < 60) return `${minutes} min ago`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 48) return `${hours} h ago`;
+  return `${Math.floor(hours / 24)} days ago`;
+}
+
+export function lastRunLine(at: string | null, now = Date.now()): string {
+  if (!at) return `<p class="lastrun stale">Last run: never</p>`;
+  const age = now - new Date(at).getTime();
+  const stale = age > staleHours() * 3600 * 1000;
+  return `<p class="lastrun${stale ? " stale" : ""}">Last run: ${escape(ago(age))} (${escape(bakersfieldTime.format(new Date(at)))})${stale ? ` · overdue: more than ${staleHours()} hours` : ""}</p>`;
+}
+
+export const logPage = (lines: LogLine[], approvals: Approval[] = [], lastRunAt: string | null = null) => page(200, "Event Sorter", `<h1>Event Sorter</h1>
+${lastRunLine(lastRunAt)}
 ${approvalsSection(approvals)}
 <section>
 <h2>Logbook (latest lines)</h2>

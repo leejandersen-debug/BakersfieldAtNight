@@ -18,3 +18,6 @@ Builder Checklist/
 
 # Discord messages written locally when no webhook is set
 .discord-outbox.log
+
+# Worker run reports belong in ../sort-reports (outside the repo)
+sort-reports/

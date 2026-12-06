@@ -1,7 +1,7 @@
 import type { NextRequest } from "next/server";
 import { log } from "@/lib/log";
 import { fromThisSite, keyFromForm, keyMatches, signInCookie, STATUS_COOKIE } from "@/lib/status-auth";
-import { approvalsList, latestLogLines } from "@/lib/status-log";
+import { approvalsList, lastRun, latestLogLines } from "@/lib/status-log";
 import { lockedPage, logPage, PRIVATE_HEADERS, unavailablePage } from "@/lib/status-page";
 
 // The private status page. It's a route handler, not a page, so it can return a real 401 and
@@ -10,8 +10,8 @@ import { lockedPage, logPage, PRIVATE_HEADERS, unavailablePage } from "@/lib/sta
 export async function GET(request: NextRequest) {
   if (!keyMatches(request.cookies.get(STATUS_COOKIE)?.value)) return lockedPage();
   try {
-    const [lines, approvals] = await Promise.all([latestLogLines(), approvalsList()]);
-    return logPage(lines, approvals);
+    const [lines, approvals, lastRunAt] = await Promise.all([latestLogLines(), approvalsList(), lastRun()]);
+    return logPage(lines, approvals, lastRunAt);
   } catch (err) {
     // Code only: driver messages can name the database host and role.
     log.error("status_log_unavailable", { code: (err as { code?: string }).code ?? "unknown" });

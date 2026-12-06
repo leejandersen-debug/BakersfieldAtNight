@@ -17,6 +17,9 @@
 //                      http://localhost:3005 (npm run dev).
 //   DISCORD_WEBHOOK_URL the #approvals webhook, used only by request_review. Unset locally: the
 //                      message goes to .discord-outbox.log (see lib/discord.mjs).
+//   ALERTS_WEBHOOK_URL and the ALERT_* thresholds: see lib/alarms.mjs. After each write it logs
+//                      (a proposal, a refusal, a refused visit, a failed review message), the door
+//                      asks check_alarm() whether to page Lee's alerts channel.
 //
 // The door runs database functions as role worker_door, which can't open any table: one reads
 // events and logs the read, one saves a proposal and logs it, one lists pending proposals (numbers
@@ -27,6 +30,7 @@ import { createHash, timingSafeEqual } from "node:crypto";
 import pg from "pg";
 import { postToDiscord } from "./discord.mjs";
 import { reviewMessages, statusPageUrl } from "./review-message.mjs";
+import { alarmSettings, alarmText } from "./alarms.mjs";
 
 const TOOLS = [
   {
@@ -141,6 +145,31 @@ async function asWorkerDoor(db, sql, values = []) {
   }
 }
 
+// ---------------------------------------------------------------------------
+// Pages. The database decides (one locked step per kind, cooldown read from the log); the door
+// only words the page and sends it. Never throws: an alarm problem must not fail the worker's call.
+// ---------------------------------------------------------------------------
+const ALARMS = alarmSettings();
+
+async function raiseAlarm(db, kind, { eventId = null, status = null } = {}) {
+  try {
+    const rows = await asWorkerDoor(db, "select check_alarm($1, $2, $3, $4) as r",
+      [kind, eventId, ALARMS.thresholds[kind], ALARMS.cooldownMinutes]);
+    const r = rows[0].r;
+    if (!r?.send) return;
+    let failure = null;
+    const sent = await postToDiscord(alarmText(r, { status, link: statusPageUrl() }), {
+      envVar: "ALERTS_WEBHOOK_URL",
+      onFailure: (d) => { failure = d; log("page not sent:", JSON.stringify(d)); },
+    });
+    if (!sent.ok) {
+      await asWorkerDoor(db, "select log_page_failed($1, $2)", [kind, Number.isInteger(failure?.status) ? failure.status : null]);
+    }
+  } catch (e) {
+    log("alarm check failed:", e?.code ?? "no code");
+  }
+}
+
 // The database saves the read's log line in the same transaction.
 async function readUnsorted() {
   const rows = await asWorkerDoor(readPool, "select read_unsorted() as events");
@@ -152,7 +181,14 @@ async function propose({ event_id, placement = null, flag = null, reason }) {
   const rows = await asWorkerDoor(readPool, "select propose($1, $2, $3, $4) as result", [event_id, placement, flag, reason]);
   const result = rows[0].result;
   // A refusal is the caller's to fix, so its message (which never holds event text) goes back.
-  if (result?.result === "refused") throw new InputError(`Refused: ${result.why}`);
+  if (result?.result === "refused") {
+    await raiseAlarm(readPool, "refusal-volume");
+    throw new InputError(`Refused: ${result.why}`);
+  }
+  if (result?.result === "saved") {
+    if (flag === "suspicious") await raiseAlarm(readPool, "suspicious", { eventId: event_id });
+    await raiseAlarm(readPool, "proposal-volume");
+  }
   return result;
 }
 
@@ -162,7 +198,9 @@ async function logNotifyFailed(status) {
     await asWorkerDoor(readPool, "select worker_notify_failed($1)", [status]);
   } catch (e) {
     log("notify-failed not logged:", e?.code ?? "no code");
+    return;
   }
+  await raiseAlarm(readPool, "notify-failed", { status });
 }
 
 // Lists the pending proposals not announced before (the database logs the request), posts the
@@ -206,7 +244,9 @@ async function logRefused() {
     await asWorkerDoor(refusalPool, "select log_door_refused()");
   } catch (e) {
     log("refused visit not logged:", e?.code ?? "no code");
+    return;
   }
+  await raiseAlarm(refusalPool, "stranger-volume");
 }
 
 // No prototype, so a call to an inherited name like "toString" is an unknown tool.

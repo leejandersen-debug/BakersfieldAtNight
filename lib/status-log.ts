@@ -18,6 +18,7 @@ export type LogLine = {
   after_value?: string | null;
   status_code?: number | null;
   refused_why?: string | null; // missing until migration thirteen has run
+  page_kind?: string | null; // missing until migration fourteen has run
 };
 
 // One card on the pending list. Behind the status key only; never sent to Discord or the log.
@@ -90,6 +91,10 @@ async function asRole<T>(role: "status_reader" | "status_approver", readOnly: bo
 
 // Pending proposals, plus those decided in the last 7 days. Read as status_reader. Check the key first.
 export const approvalsList = () => asRole<Approval[]>("status_reader", true, "select read_approvals() as value");
+
+// When the newest run started (its read-unsorted line), or null if there has never been one.
+export const lastRun = () =>
+  asRole<{ at: string | null }>("status_reader", true, "select read_last_run() as value").then((r) => r.at);
 
 // Approve or reject one proposal, as status_approver, which can run only these two functions and
 // owner_notify_failed. Check the key and fromThisSite first.
