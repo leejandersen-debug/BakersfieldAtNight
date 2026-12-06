@@ -17,6 +17,7 @@ h2 { margin: 0 0 .5rem; font-size: 1.1rem; color: var(--green); }
 table { width: 100%; border-collapse: collapse; font: 14px/1.5 ui-monospace, monospace; }
 th, td { padding: .5rem .75rem .5rem 0; border-bottom: 1px solid var(--line); text-align: left; white-space: nowrap; }
 th { color: var(--muted); font-weight: 600; }
+tr.ignored td { color: var(--green); }
 form { display: grid; gap: .5rem; max-width: 24rem; }
 input, button { width: 100%; padding: .6rem; border: 1px solid var(--line); border-radius: 6px; font: inherit; }
 input { background: var(--box); color: var(--text); }
@@ -105,7 +106,9 @@ function row(line: LogLine): string {
     line.status_code == null ? "" : `status ${line.status_code}`,
   ].filter(Boolean).join(", ");
   const cells = [bakersfieldTime.format(new Date(line.at)), line.actor, line.action, line.target, details];
-  return `<tr>${cells.map((cell) => `<td>${escape(cell)}</td>`).join("")}</tr>`;
+  // A repeat that changed nothing (duplicate proposal, repeat Approve or Reject) shows in green.
+  const ignored = ["propose-duplicate", "approve-replay", "reject-replay"].includes(line.action);
+  return `<tr${ignored ? ' class="ignored"' : ""}>${cells.map((cell) => `<td>${escape(cell)}</td>`).join("")}</tr>`;
 }
 
 // "2026-12-01" and "19:00" -> "Tue, Dec 1, 7:00 PM". Missing parts are said plainly.
