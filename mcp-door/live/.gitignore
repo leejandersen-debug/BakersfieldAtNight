@@ -1,2 +1,5 @@
 .vercel
 .env*
+
+# Discord messages written locally when no webhook is set
+.discord-outbox.log

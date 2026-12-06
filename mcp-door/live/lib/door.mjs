@@ -12,13 +12,21 @@
 //                      locally, that's the owner's address.
 //   DOOR_TOKEN         the long random credential callers must present (at least 32 characters)
 //   DOOR_ACCOUNT_ID    the account id the token maps to
+//   APP_URL            the app's deployed address (https://bakersfield-at-night.vercel.app), for
+//                      the status page link in the review message. Not a secret. Locally
+//                      http://localhost:3005 (npm run dev).
+//   DISCORD_WEBHOOK_URL the #approvals webhook, used only by request_review. Unset locally: the
+//                      message goes to .discord-outbox.log (see lib/discord.mjs).
 //
-// The door runs three database functions as role worker_door, which can't open any table. One reads
-// events and logs the read. One saves a proposal and logs it. The other logs a refused visit.
-// So the connection can't be read-only.
+// The door runs database functions as role worker_door, which can't open any table: one reads
+// events and logs the read, one saves a proposal and logs it, one lists pending proposals (numbers
+// only) for the review message and logs it, and two log a refused visit or a failed Discord post.
+// So the connection can't be read-only. Approving and rejecting are not on the door.
 
 import { createHash, timingSafeEqual } from "node:crypto";
 import pg from "pg";
+import { postToDiscord } from "./discord.mjs";
+import { reviewMessages, statusPageUrl } from "./review-message.mjs";
 
 const TOOLS = [
   {
@@ -50,6 +58,16 @@ const TOOLS = [
       required: ["event_id", "reason"],
       additionalProperties: false,
     },
+  },
+  {
+    name: "request_review",
+    description:
+      "Asks Lee to review the pending proposals. Call it once, at the end of a run, after your proposals are saved. " +
+      "Takes no inputs: the door writes the message itself, listing every pending proposal by number only, and " +
+      "posts it to Lee's private Discord channel. Answers sent (with how many proposals were listed), " +
+      "nothing-pending (no message sent), or failed (not sent; logged). Every call is logged. " +
+      "Don't repeat it after sent or failed: a person checks failures.",
+    inputSchema: { type: "object", properties: {}, additionalProperties: false },
   },
 ];
 
@@ -137,6 +155,42 @@ async function propose({ event_id, placement = null, flag = null, reason }) {
   return result;
 }
 
+// One log line for a failed Discord post. Tries once and never throws.
+async function logNotifyFailed(status) {
+  try {
+    await asWorkerDoor(readPool, "select worker_notify_failed($1)", [status]);
+  } catch (e) {
+    log("notify-failed not logged:", e?.code ?? "no code");
+  }
+}
+
+// Lists the pending proposals (the database logs the request), then posts the message.
+// A failed post is logged by status code and answered as "failed", not as an error, so the
+// worker doesn't retry and send a second message.
+async function requestReview() {
+  const rows = await asWorkerDoor(readPool, "select review_summary() as pending");
+  const pending = rows[0].pending;
+  if (pending.length === 0) return { result: "nothing-pending", proposals: 0 };
+  const link = statusPageUrl();
+  if (!link) {
+    log("review message not sent: APP_URL is missing or not a bare https address");
+    await logNotifyFailed(null);
+    return { result: "failed", proposals: pending.length, messages_sent: 0 };
+  }
+  const messages = reviewMessages(pending, link);
+  let sent = 0;
+  for (const text of messages) {
+    let failure = null;
+    const r = await postToDiscord(text, { onFailure: (d) => { failure = d; log("review message not sent:", JSON.stringify(d)); } });
+    if (!r.ok) {
+      await logNotifyFailed(Number.isInteger(failure?.status) ? failure.status : null);
+      return { result: "failed", proposals: pending.length, messages_sent: sent, messages: messages.length };
+    }
+    sent++;
+  }
+  return { result: "sent", proposals: pending.length, messages: sent };
+}
+
 // Tries once, so one visit can't add two lines. Never throws. Only the error code goes to the output.
 async function logRefused() {
   try {
@@ -169,6 +223,12 @@ HANDLERS.propose = (args) => {
     throw new InputError("reason must be one line of 1 to 200 characters.");
   }
   return propose({ event_id, placement: placement ?? null, flag: flag ?? null, reason });
+};
+HANDLERS.request_review = (args) => {
+  if (typeof args !== "object" || args === null || Array.isArray(args) || Object.keys(args).length) {
+    throw new InputError("request_review takes no inputs.");
+  }
+  return requestReview();
 };
 
 // ---------------------------------------------------------------------------

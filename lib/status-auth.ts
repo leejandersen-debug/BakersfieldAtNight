@@ -29,8 +29,8 @@ export function fromThisSite(request: Request): boolean {
   return !!host && request.headers.get("origin") === `${proto}://${host}`;
 }
 
-// The key from the sign-in form, or null. Reads at most MAX_FORM_BYTES.
-export async function keyFromForm(request: Request): Promise<string | null> {
+// A small form's fields, or null. Reads at most MAX_FORM_BYTES.
+export async function readForm(request: Request): Promise<URLSearchParams | null> {
   const type = request.headers.get("content-type")?.split(";")[0].trim().toLowerCase();
   if (type !== "application/x-www-form-urlencoded" || !request.body) return null;
   const reader = request.body.getReader();
@@ -50,7 +50,12 @@ export async function keyFromForm(request: Request): Promise<string | null> {
   } catch {
     return null; // the connection dropped
   }
-  const keys = new URLSearchParams(Buffer.concat(chunks).toString("utf8")).getAll("key");
+  return new URLSearchParams(Buffer.concat(chunks).toString("utf8"));
+}
+
+// The key from the sign-in form, or null.
+export async function keyFromForm(request: Request): Promise<string | null> {
+  const keys = (await readForm(request))?.getAll("key") ?? [];
   return keys.length === 1 ? keys[0].trim() : null;
 }
 

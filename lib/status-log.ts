@@ -13,6 +13,36 @@ export type LogLine = {
   event_id: number | null;
   placement: string | null;
   flag?: string | null; // missing until migration ten has run
+  proposal_id?: number | null; // these four are missing until migration eleven has run
+  before_value?: string | null;
+  after_value?: string | null;
+  status_code?: number | null;
+};
+
+// One card on the pending list. Behind the status key only; never sent to Discord or the log.
+export type Approval = {
+  proposal_id: number;
+  event_id: number;
+  placement: string | null;
+  flag: string | null;
+  reason: string;
+  status: "pending" | "approved" | "rejected";
+  decided_at: string | null;
+  batch_date: string;
+  name: string;
+  event_date: string | null;
+  start_time: string | null;
+  venue: string | null;
+};
+
+export type Decision = "approve" | "reject";
+export type DecisionResult = {
+  result: "approved" | "rejected" | "already-approved" | "already-rejected" | "refused";
+  why?: string;
+  proposal_id?: number;
+  event_id?: number;
+  placement?: string | null;
+  flag?: string | null;
 };
 
 // The status page's own login (status_login). It never falls back to the app's DATABASE_URL.
@@ -32,8 +62,44 @@ if (pool) {
   pool.on("error", (err) => log.warn("status_idle_client_error", { code: (err as { code?: string }).code ?? "unknown" }));
 }
 
-// The newest log lines, read as status_reader, which can run only this one function.
-// Check the key before calling this.
+// Runs one statement inside a transaction as the given role, and returns its first row's value.
+// The database confirms the commit before anything is returned.
+async function asRole<T>(role: "status_reader" | "status_approver", readOnly: boolean, sql: string, values: unknown[] = []): Promise<T> {
+  if (!pool) throw new Error("STATUS_DATABASE_URL is not set");
+  const client = await pool.connect();
+  const onError = () => {}; // a dropped connection also fails the query below
+  client.on("error", onError);
+  let failed = true;
+  try {
+    await client.query(readOnly ? "begin read only" : "begin");
+    await client.query("set local statement_timeout = '5s'");
+    await client.query(`set local role ${role}`); // one of two fixed names, never input
+    const { rows } = await client.query(sql, values);
+    const done = await client.query("commit");
+    // Postgres answers a commit with ROLLBACK, not an error, if the transaction had failed.
+    if (done.command !== "COMMIT") throw new Error("the commit was not confirmed");
+    failed = false;
+    return rows[0].value as T;
+  } finally {
+    client.release(failed); // true closes the connection, which undoes anything unfinished
+    if (!failed) client.off("error", onError); // a closing connection keeps it, in case of a late error
+  }
+}
+
+// Pending proposals, plus those decided in the last 7 days. Read as status_reader. Check the key first.
+export const approvalsList = () => asRole<Approval[]>("status_reader", true, "select read_approvals() as value");
+
+// Approve or reject one proposal, as status_approver, which can run only these two functions and
+// owner_notify_failed. Check the key and fromThisSite first.
+export const decide = (decision: Decision, proposalId: number) =>
+  asRole<DecisionResult>("status_approver", false,
+    decision === "approve" ? "select approve_proposal($1) as value" : "select reject_proposal($1) as value", [proposalId]);
+
+// One log line for a Discord post that failed: the status code if there was one, never the address.
+export const logNotifyFailed = (status: number | null) =>
+  asRole<null>("status_approver", false, "select owner_notify_failed($1) as value", [status]);
+
+// The newest log lines, read as status_reader, which can only read. Check the key first.
 export async function latestLogLines(): Promise<LogLine[]> {
   if (!pool) throw new Error("STATUS_DATABASE_URL is not set");
   const client = await pool.connect();

@@ -74,7 +74,10 @@ const say = (s) => console.log(`${time()}  ${s}`);
 
 // 1. The door, with only its own settings.
 const door = spawn(process.execPath, [path.join(REPO, "mcp-door/live/dev.mjs")], {
-  env: { PATH: process.env.PATH, PORT: String(PORT), DOOR_DATABASE_URL: process.env.DOOR_DATABASE_URL, DOOR_TOKEN: process.env.DOOR_TOKEN, DOOR_ACCOUNT_ID: process.env.DOOR_ACCOUNT_ID ?? "" },
+  env: { PATH: process.env.PATH, PORT: String(PORT), DOOR_DATABASE_URL: process.env.DOOR_DATABASE_URL, DOOR_TOKEN: process.env.DOOR_TOKEN, DOOR_ACCOUNT_ID: process.env.DOOR_ACCOUNT_ID ?? "",
+    // The test webhook (#approvals-test). Unset: request_review writes to .discord-outbox.log.
+    ...(process.env.DISCORD_WEBHOOK_URL ? { DISCORD_WEBHOOK_URL: process.env.DISCORD_WEBHOOK_URL } : {}),
+    APP_URL: process.env.APP_URL ?? "" },
   stdio: ["ignore", "ignore", "pipe"],
 });
 await new Promise((ready, fail) => {
@@ -98,7 +101,7 @@ const args = [
   "--permission-mode", "dontAsk",
   "--add-dir", REPORTS,
   "--allowedTools",
-  "mcp__bakersfield__read_unsorted", "mcp__bakersfield__propose",
+  "mcp__bakersfield__read_unsorted", "mcp__bakersfield__propose", "mcp__bakersfield__request_review",
   "Read(./worker/RULES.md)", "Read(./worker/TASK.md)",
   // File-writing permissions are checked under the name Edit, which covers Write too.
   `Edit(${reportsRule})`, `Read(${reportsRule})`,

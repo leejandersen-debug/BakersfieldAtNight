@@ -12,6 +12,7 @@ The test for each tier: if this goes wrong, can it be undone?
   - **highlight:** public, starts at 5:00 PM or later, and its date falls in the 7 days from the batch date (Monday through Sunday, the batch date included). At most 3 per group, earliest first.
   - **regular-listing:** every other upcoming public night event, including the ones after Sunday and the ones past the 3 highlights.
   - **leave-off:** daytime events (starting before 5:00 PM), events that aren't public, and events dated before the batch date.
+- Ask Lee for review once, at the end of a run, with the door's `request_review`. It changes nothing: the door sends Lee a message listing pending proposals by number, and you write none of it.
 
 ## Hand to a person (flag it; a confident guess can't be undone once people act on it)
 - **unclear:** a missing or contradictory date, start time or venue; a conflict between the event's fields and its listing; a possible duplicate; uncertain nightlife; an event that fits two placements after the edges below run out.

@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import type { LogLine } from "@/lib/status-log";
+import type { Approval, DecisionResult, LogLine } from "@/lib/status-log";
 
 // The status page's HTML. It has no scripts, analytics, or shared header.
 
@@ -21,6 +21,16 @@ form { display: grid; gap: .5rem; max-width: 24rem; }
 input, button { width: 100%; padding: .6rem; border: 1px solid var(--line); border-radius: 6px; font: inherit; }
 input { background: var(--box); color: var(--text); }
 button { background: var(--green); color: var(--bg); font-weight: 600; cursor: pointer; }
+.card { margin: 0 0 1rem; padding: 1rem; border: 1px solid var(--line); border-radius: 8px; background: var(--box); }
+.card p { margin: 0 0 .35rem; }
+.card .what { font-size: 1.15rem; font-weight: 600; }
+.actions { display: flex; gap: .75rem; margin-top: .75rem; }
+.actions form { display: block; }
+.actions button { width: auto; min-width: 7rem; }
+button.reject { background: transparent; color: var(--text); border-color: var(--muted); }
+.done { margin: 0 0 1rem; padding: 1rem; border-left: 4px solid var(--green); background: var(--box); }
+.done.no { border-left-color: var(--muted); }
+section { margin: 0 0 2rem; }
 `;
 
 // Allows this one style block and a form that posts back here. Everything else is blocked.
@@ -73,6 +83,8 @@ ${body}
 // The same page for every refusal: nothing but the way in.
 export const lockedPage = () => page(401, "Not signed in", `<p class="code">401</p>
 <h1>This browser is not signed in yet</h1>
+<p>If you tapped a link inside Discord or another app, it may have opened that app&#39;s own browser.
+Copy the link into the browser where you signed in, or sign in here.</p>
 <form method="post" action="/status">
 <label for="key">Your key</label>
 <input id="key" name="key" type="password" required autocomplete="off" autocapitalize="off" spellcheck="false">
@@ -88,16 +100,102 @@ function row(line: LogLine): string {
     line.event_id === null ? "" : `event ${line.event_id}`,
     line.placement ?? "",
     line.flag ? `flag: ${line.flag}` : "",
+    line.proposal_id == null ? "" : `P-${line.proposal_id}`,
+    line.before_value == null ? "" : `${line.before_value} → ${line.after_value}`,
+    line.status_code == null ? "" : `status ${line.status_code}`,
   ].filter(Boolean).join(", ");
   const cells = [bakersfieldTime.format(new Date(line.at)), line.actor, line.action, line.target, details];
   return `<tr>${cells.map((cell) => `<td>${escape(cell)}</td>`).join("")}</tr>`;
 }
 
-export const logPage = (lines: LogLine[]) => page(200, "Event Sorter", `<h1>Event Sorter</h1>
+// "2026-12-01" and "19:00" -> "Tue, Dec 1, 7:00 PM". Missing parts are said plainly.
+function when(date: string | null, time: string | null): string {
+  const day = date && /^\d{4}-\d{2}-\d{2}$/.test(date)
+    ? new Date(`${date}T12:00:00Z`).toLocaleDateString("en-US", { timeZone: "UTC", weekday: "short", month: "short", day: "numeric" })
+    : "no date";
+  if (!time || !/^\d{2}:\d{2}$/.test(time)) return `${day}, no start time`;
+  const [h, m] = time.split(":").map(Number);
+  return `${day}, ${((h + 11) % 12) + 1}:${String(m).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`;
+}
+
+const proposalLabel = (a: { proposal_id?: number; event_id?: number }) => `P-${a.proposal_id} · event #${a.event_id}`;
+
+function decisionForm(a: Approval, decision: "approve" | "reject"): string {
+  return `<form method="post" action="/status/decide">
+<input type="hidden" name="proposal" value="${escape(a.proposal_id)}">
+<button name="decision" value="${decision}"${decision === "reject" ? ' class="reject"' : ""}>${decision === "approve" ? "Approve" : "Reject"}</button>
+</form>`;
+}
+
+function card(a: Approval): string {
+  const what = a.flag ? `flag: ${a.flag}` : `→ ${a.placement}?`;
+  const actions = a.flag
+    ? `${decisionForm(a, "reject")}</div>
+<p class="muted">Flagged events can only be rejected for now. Placement buttons come later.</p>`
+    : `${decisionForm(a, "approve")}${decisionForm(a, "reject")}</div>`;
+  return `<article class="card">
+<p class="muted">${escape(proposalLabel(a))}</p>
+<p class="what">${escape(what)}</p>
+<p>${escape(a.name)}</p>
+<p class="muted">${escape(when(a.event_date, a.start_time))} · ${escape(a.venue ?? "no venue")}</p>
+<p class="muted">Worker&#39;s reason: ${escape(a.reason)}</p>
+<div class="actions">${actions}
+</article>`;
+}
+
+function decidedRow(a: Approval): string {
+  const cells = [`P-${a.proposal_id}`, `event #${a.event_id}`, a.flag ? `flag: ${a.flag}` : a.placement, a.status,
+    a.decided_at ? bakersfieldTime.format(new Date(a.decided_at)) : ""];
+  return `<tr>${cells.map((cell) => `<td>${escape(cell)}</td>`).join("")}</tr>`;
+}
+
+function approvalsSection(approvals: Approval[]): string {
+  const pending = approvals.filter((a) => a.status === "pending");
+  const decided = approvals.filter((a) => a.status !== "pending");
+  return `<section>
+<h2>Waiting for you: ${pending.length}</h2>
+${pending.length === 0 ? "<p>Nothing is waiting.</p>" : pending.map(card).join("\n")}
+${decided.length === 0 ? "" : `<h2>Decided in the last 7 days</h2>
+<div class="scroll"><table>
+<thead><tr><th>Proposal</th><th>Event</th><th>Proposed</th><th>Decision</th><th>Bakersfield time</th></tr></thead>
+<tbody>
+${decided.map(decidedRow).join("\n")}
+</tbody></table></div>`}
+</section>`;
+}
+
+export const logPage = (lines: LogLine[], approvals: Approval[] = []) => page(200, "Event Sorter", `<h1>Event Sorter</h1>
+${approvalsSection(approvals)}
+<section>
 <h2>Logbook (latest lines)</h2>
 ${lines.length === 0 ? "<p>No log lines yet.</p>" : `<div class="scroll"><table>
 <thead><tr><th>Bakersfield time</th><th>Who</th><th>What</th><th>Target</th><th>Details</th></tr></thead>
 <tbody>
 ${lines.map(row).join("\n")}
 </tbody></table></div>`}
-<p class="muted">Up to the 50 newest lines: what was touched, who touched it and when. Never what a record says.</p>`);
+<p class="muted">Up to the 50 newest lines: what was touched, who touched it and when. Never what a record says.</p>
+</section>`);
+
+// The answer to one Approve or Reject tap: what the database actually did.
+export function resultLine(r: DecisionResult): { changed: boolean; text: string } {
+  switch (r.result) {
+    case "approved":
+      return { changed: true, text: `Proposal ${proposalLabel(r)} approved: event #${r.event_id} is now ${r.placement}.` };
+    case "rejected":
+      return { changed: true, text: `Proposal ${proposalLabel(r)} rejected: event #${r.event_id} stays off the list.` };
+    case "already-approved":
+      return { changed: false, text: `Proposal ${proposalLabel(r)} was already approved. Nothing changed.` };
+    case "already-rejected":
+      return { changed: false, text: `Proposal ${proposalLabel(r)} was already rejected. Nothing changed.` };
+    default:
+      return { changed: false, text: `Nothing changed: ${r.why ?? "the request was refused."}` };
+  }
+}
+
+export const resultPage = (text: string, changed: boolean, discordNote: string) => page(200, "Event Sorter", `<h1>Event Sorter</h1>
+<div class="done${changed ? "" : " no"}"><p>${escape(text)}</p>${discordNote ? `<p class="muted">${escape(discordNote)}</p>` : ""}</div>
+<p><a href="/status">Back to the pending list</a></p>`);
+
+export const badRequestPage = () => page(400, "Event Sorter", `<h1>Event Sorter</h1>
+<p>That request wasn&#39;t understood. Nothing changed.</p>
+<p><a href="/status">Back to the pending list</a></p>`);

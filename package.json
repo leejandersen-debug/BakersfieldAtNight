@@ -20,6 +20,7 @@
     "sort:dev": "node --env-file=.env.development.local scripts/run-sorter.mjs real",
     "sort:dev:lockcheck": "node --env-file=.env.development.local scripts/run-sorter.mjs lockcheck",
     "sort:dev:practice": "node --env-file=.env.development.local scripts/run-sorter.mjs practice",
+    "discord:test": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --env-file=.env.development.local scripts/discord-test.mjs",
     "migrate:create": "node-pg-migrate -m migrations -j sql create"
   },
   "devDependencies": {

@@ -15,3 +15,6 @@ prompt1.txt
 
 # Builder checklist: local document only, never committed
 Builder Checklist/
+
+# Discord messages written locally when no webhook is set
+.discord-outbox.log
