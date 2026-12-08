@@ -1,7 +1,8 @@
 import { createHash } from "node:crypto";
 import type { Approval, DecisionResult, KillSwitch, KillSwitchResult, LogLine } from "@/lib/status-log";
 
-// The status page's HTML. It has no scripts, analytics, or shared header.
+// The status page's HTML. No analytics or shared header. One script only: LIVE_SCRIPT below, on the
+// signed-in page, pinned by its hash in the CSP so nothing else can run.
 
 const STYLE = `
 :root { color-scheme: light dark; --bg: #f6f4ee; --text: #1d1b16; --muted: #66604f; --line: #d8d2c2; --green: #1d6b41; --red: #b3261e; --box: #fff; }
@@ -42,12 +43,73 @@ section { margin: 0 0 2rem; }
 .switch form { max-width: none; }
 .switch button { padding: 1.1rem; font-size: 1.25rem; letter-spacing: .02em; }
 button.stop { background: var(--red); color: #fff; border-color: var(--red); }
+#live-status { margin: .25rem 0 0; font-size: .9rem; }
+tr.fresh td { animation: fresh 4s ease-out; }
+@keyframes fresh { from { background: rgba(255, 196, 0, .35); } to { background: transparent; } }
 `;
 
-// Allows this one style block and a form that posts back here. Everything else is blocked.
+// Live updates for the signed-in page. Every half second (only while the tab is showing) it asks
+// /status/live for log lines newer than the newest one shown, and adds them at the top. The server
+// sends that HTML already escaped; nothing from the reply is ever run. The page never reloads, so a
+// tap on STOP EVERYTHING or Resume is never lost. Static text: its hash is in the CSP.
+const LIVE_SCRIPT = `(() => {
+  const rows = document.getElementById("log-rows");
+  const note = document.getElementById("live-status");
+  if (!rows || !note) return;
+  let lastId = Number(rows.dataset.lastId) || 0;
+  let timer = null;
+  let failures = 0;
+  const schedule = () => {
+    if (timer === null && !document.hidden) timer = setTimeout(tick, failures ? 10000 : 500);
+  };
+  async function tick() {
+    timer = null;
+    if (document.hidden) return;
+    try {
+      const r = await fetch("/status/live?after=" + lastId, { cache: "no-store", credentials: "same-origin" });
+      if (r.status === 401) { note.textContent = "Signed out. Reload the page to sign in."; return; }
+      if (!r.ok) throw new Error("not ok");
+      const d = await r.json();
+      if (d.rows) {
+        rows.insertAdjacentHTML("afterbegin", d.rows);
+        while (rows.rows.length > 50) rows.deleteRow(-1);
+        const empty = document.getElementById("log-empty");
+        if (empty) empty.remove();
+      }
+      lastId = Math.max(lastId, Number(d.lastId) || 0);
+      const sw = document.getElementById("switch");
+      if (sw && sw.dataset.state !== d.switchState) sw.outerHTML = d.switchHtml;
+      const lr = document.getElementById("lastrun");
+      if (lr && d.lastRunHtml) lr.outerHTML = d.lastRunHtml;
+      const pc = document.getElementById("pending-count");
+      if (pc && Number(pc.dataset.count) !== d.pending) {
+        pc.textContent = "Waiting for you: " + d.pending;
+        const pn = document.getElementById("pending-note");
+        if (pn) pn.hidden = false;
+      }
+      failures = 0;
+      note.textContent = "Live: new lines appear at the top as they happen.";
+    } catch {
+      failures++;
+      note.textContent = "Live updates paused: can't reach the server. Trying again.";
+    }
+    schedule();
+  }
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) { if (timer !== null) { clearTimeout(timer); timer = null; } }
+    else schedule();
+  });
+  schedule();
+})();`;
+const LIVE_HASH = createHash("sha256").update(LIVE_SCRIPT, "utf8").digest("base64");
+
+// Allows this one style block, the one live script (which may only call this site), and a form that
+// posts back here. Everything else is blocked.
 const CSP = [
   "default-src 'none'",
   `style-src 'sha256-${createHash("sha256").update(STYLE, "utf8").digest("base64")}'`,
+  `script-src 'sha256-${LIVE_HASH}'`,
+  "connect-src 'self'",
   "form-action 'self'",
   "frame-ancestors 'none'",
   "base-uri 'none'",
@@ -74,7 +136,7 @@ const bakersfieldTime = new Intl.DateTimeFormat("en-US", {
   hour: "numeric", minute: "2-digit", second: "2-digit",
 });
 
-function page(status: number, title: string, body: string): Response {
+function page(status: number, title: string, body: string, live = false): Response {
   const html = `<!doctype html>
 <html lang="en">
 <head>
@@ -85,7 +147,7 @@ function page(status: number, title: string, body: string): Response {
 </head>
 <body><main>
 ${body}
-</main></body>
+</main>${live ? `<script>${LIVE_SCRIPT}</script>` : ""}</body>
 </html>
 `;
   return new Response(html, { status, headers: { ...PRIVATE_HEADERS, "Content-Type": "text/html; charset=utf-8" } });
@@ -105,7 +167,7 @@ Copy the link into the browser where you signed in, or sign in here.</p>
 export const unavailablePage = () => page(503, "Event Sorter", `<h1>Event Sorter</h1>
 <p>The log isn&#39;t available right now. Try again in a few minutes.</p>`);
 
-function row(line: LogLine): string {
+function row(line: LogLine, fresh = false): string {
   const details = [
     line.row_count === null ? "" : `${line.row_count} ${line.row_count === 1 ? "row" : "rows"}`,
     line.event_id === null ? "" : `event ${line.event_id}`,
@@ -122,7 +184,8 @@ function row(line: LogLine): string {
   const ignored = ["propose-duplicate", "approve-replay", "reject-replay"].includes(line.action);
   // A page to the alerts channel, and anything about the kill switch, shows in red.
   const paged = line.action.startsWith("page-") || line.action.includes("kill-switch");
-  return `<tr${ignored ? ' class="ignored"' : paged ? ' class="page"' : ""}>${cells.map((cell) => `<td>${escape(cell)}</td>`).join("")}</tr>`;
+  const classes = [ignored ? "ignored" : paged ? "page" : "", fresh ? "fresh" : ""].filter(Boolean).join(" ");
+  return `<tr${classes ? ` class="${classes}"` : ""}>${cells.map((cell) => `<td>${escape(cell)}</td>`).join("")}</tr>`;
 }
 
 // "2026-12-01" and "19:00" -> "Tue, Dec 1, 7:00 PM". Missing parts are said plainly.
@@ -184,7 +247,8 @@ function approvalsSection(approvals: Approval[]): string {
   const needsYou = approvals.filter((a) => a.status === "rejected" && a.needs_you);
   const decided = approvals.filter((a) => a.status !== "pending" && !a.needs_you);
   return `<section>
-<h2>Waiting for you: ${pending.length}</h2>
+<h2 id="pending-count" data-count="${pending.length}">Waiting for you: ${pending.length}</h2>
+<p id="pending-note" class="muted" hidden>New proposals have arrived. <a href="/status">Reload</a> to see their cards and buttons.</p>
 ${pending.length === 0 ? "<p>Nothing is waiting.</p>" : pending.map(card).join("\n")}
 ${needsYou.length === 0 ? "" : `<h2>Rejected, needs you: ${needsYou.length}</h2>
 ${needsYou.map(needsYouCard).join("\n")}`}
@@ -214,10 +278,10 @@ function ago(ms: number): string {
 }
 
 export function lastRunLine(at: string | null, now = Date.now()): string {
-  if (!at) return `<p class="lastrun stale">Last run: never</p>`;
+  if (!at) return `<p id="lastrun" class="lastrun stale">Last run: never</p>`;
   const age = now - new Date(at).getTime();
   const stale = age > staleHours() * 3600 * 1000;
-  return `<p class="lastrun${stale ? " stale" : ""}">Last run: ${escape(ago(age))} (${escape(bakersfieldTime.format(new Date(at)))})${stale ? ` · overdue: more than ${staleHours()} hours` : ""}</p>`;
+  return `<p id="lastrun" class="lastrun${stale ? " stale" : ""}">Last run: ${escape(ago(age))} (${escape(bakersfieldTime.format(new Date(at)))})${stale ? ` · overdue: more than ${staleHours()} hours` : ""}</p>`;
 }
 
 // The kill switch: one big button, first on the page. null means the switch couldn't be read; the
@@ -227,20 +291,20 @@ export function killSwitchSection(sw: KillSwitch | null): string {
 <button class="stop" name="state" value="on">STOP EVERYTHING</button>
 </form>`;
   if (sw === null) {
-    return `<section class="switch on"><p class="state">Worker: the kill switch can&#39;t be read right now, so the worker can&#39;t run.</p>
+    return `<section id="switch" data-state="unknown" class="switch on"><p class="state">Worker: the kill switch can&#39;t be read right now, so the worker can&#39;t run.</p>
 ${stopForm}</section>`;
   }
   if (sw.missing) {
-    return `<section class="switch on"><p class="state">Worker: STOPPED. The settings row is missing, so the worker is refused until the database is fixed.</p></section>`;
+    return `<section id="switch" data-state="missing" class="switch on"><p class="state">Worker: STOPPED. The settings row is missing, so the worker is refused until the database is fixed.</p></section>`;
   }
   const since = sw.since ? ` since ${escape(bakersfieldTime.format(new Date(sw.since)))}` : "";
   if (sw.on) {
-    return `<section class="switch on"><p class="state">Worker: STOPPED${since}. Every door call is refused. Your Approve and Reject buttons still work.</p>
+    return `<section id="switch" data-state="on" class="switch on"><p class="state">Worker: STOPPED${since}. Every door call is refused. Your Approve and Reject buttons still work.</p>
 <form method="post" action="/status/kill-switch">
 <button name="state" value="off">Resume</button>
 </form></section>`;
   }
-  return `<section class="switch"><p class="state">Worker: running${since}. The kill switch is off.</p>
+  return `<section id="switch" data-state="off" class="switch"><p class="state">Worker: running${since}. The kill switch is off.</p>
 ${stopForm}</section>`;
 }
 
@@ -267,13 +331,29 @@ ${lastRunLine(lastRunAt)}
 ${approvalsSection(approvals)}
 <section>
 <h2>Logbook (latest lines)</h2>
-${lines.length === 0 ? "<p>No log lines yet.</p>" : `<div class="scroll"><table>
+<p id="live-status" class="muted">Live updates need scripts; reload to see new lines.</p>
+${lines.length === 0 ? `<p id="log-empty">No log lines yet.</p>` : ""}<div class="scroll"><table>
 <thead><tr><th>Bakersfield time</th><th>Who</th><th>What</th><th>Target</th><th>Details</th></tr></thead>
-<tbody>
-${lines.map(row).join("\n")}
-</tbody></table></div>`}
+<tbody id="log-rows" data-last-id="${lines.length ? Math.max(...lines.map((l) => Number(l.id))) : 0}">
+${lines.map((l) => row(l)).join("\n")}
+</tbody></table></div>
 <p class="muted">Up to the 50 newest lines: what was touched, who touched it and when. Never what a record says.</p>
-</section>`);
+</section>`, true);
+
+// What /status/live sends: log lines newer than \`after\` (newest first, already escaped), the switch
+// and last-run lines, and the pending count. Same data the page shows, nothing more.
+export function liveUpdate(lines: LogLine[], after: number, pending: number, lastRunAt: string | null, sw: KillSwitch | null) {
+  const fresh = lines.filter((l) => Number(l.id) > after);
+  const switchHtml = killSwitchSection(sw);
+  return {
+    lastId: lines.length ? Math.max(after, ...lines.map((l) => Number(l.id))) : after,
+    rows: fresh.map((l) => row(l, true)).join("\n"),
+    switchState: /data-state="([a-z]+)"/.exec(switchHtml)?.[1] ?? "unknown",
+    switchHtml,
+    lastRunHtml: lastRunLine(lastRunAt),
+    pending,
+  };
+}
 
 // The answer to one Approve or Reject tap: what the database actually did.
 export function resultLine(r: DecisionResult): { changed: boolean; text: string } {

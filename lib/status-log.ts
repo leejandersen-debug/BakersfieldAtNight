@@ -118,6 +118,36 @@ export const setKillSwitch = (on: boolean) =>
 export const logNotifyFailed = (status: number | null) =>
   asRole<null>("status_approver", false, "select owner_notify_failed($1) as value", [status]);
 
+// Everything the live page needs, as status_reader, in one round trip: the five statements go to the
+// database as one message (no inputs, so nothing can be spliced in). Read-only. "pending" is how many
+// proposals are waiting. The switch reads as on if the settings row is missing (read_kill_switch).
+export type LiveSnapshot = { lines: LogLine[]; pending: number; last_run: string | null; switch: KillSwitch };
+export async function liveSnapshot(): Promise<LiveSnapshot> {
+  if (!pool) throw new Error("STATUS_DATABASE_URL is not set");
+  const client = await pool.connect();
+  const onError = () => {}; // a dropped connection also fails the query below
+  client.on("error", onError);
+  let failed = true;
+  try {
+    const results = (await client.query(`begin read only;
+set local statement_timeout = '5s';
+set local role status_reader;
+select json_build_object(
+  'lines', read_activity_log(),
+  'pending', (select count(*) from json_array_elements(read_approvals()) a where a->>'status' = 'pending'),
+  'last_run', read_last_run()->'at',
+  'switch', read_kill_switch()) as value;
+commit;`)) as unknown as { command: string; rows: { value: LiveSnapshot }[] }[];
+    // Postgres answers a commit with ROLLBACK, not an error, if the transaction had failed.
+    if (results.length !== 5 || results[4].command !== "COMMIT") throw new Error("the commit was not confirmed");
+    failed = false;
+    return results[3].rows[0].value;
+  } finally {
+    client.release(failed); // true closes the connection, which undoes anything unfinished
+    if (!failed) client.off("error", onError); // a closing connection keeps it, in case of a late error
+  }
+}
+
 // The newest log lines, read as status_reader, which can only read. Check the key first.
 export async function latestLogLines(): Promise<LogLine[]> {
   if (!pool) throw new Error("STATUS_DATABASE_URL is not set");
