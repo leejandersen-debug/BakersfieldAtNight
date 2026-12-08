@@ -96,11 +96,23 @@ export const approvalsList = () => asRole<Approval[]>("status_reader", true, "se
 export const lastRun = () =>
   asRole<{ at: string | null }>("status_reader", true, "select read_last_run() as value").then((r) => r.at);
 
-// Approve or reject one proposal, as status_approver, which can run only these two functions and
-// owner_notify_failed. Check the key and fromThisSite first.
+// Approve or reject one proposal, as status_approver, which can run only these two functions,
+// set_kill_switch and owner_notify_failed. Check the key and fromThisSite first.
 export const decide = (decision: Decision, proposalId: number) =>
   asRole<DecisionResult>("status_approver", false,
     decision === "approve" ? "select approve_proposal($1) as value" : "select reject_proposal($1) as value", [proposalId]);
+
+// The kill switch. "on" is true when the switch is on, and also when the settings row is missing
+// (the worker is refused either way). "since" is the newest flip, or null if it has never flipped.
+export type KillSwitch = { on: boolean; missing: boolean; since: string | null };
+export type KillSwitchResult = { result: "on" | "off" | "already-on" | "already-off" | "refused"; at?: string; why?: string };
+
+export const killSwitch = () => asRole<KillSwitch>("status_reader", true, "select read_kill_switch() as value");
+
+// Turns the switch on (true) or off (false), as status_approver. The database waits for any worker
+// call already inside it to finish first. Check the key and fromThisSite first.
+export const setKillSwitch = (on: boolean) =>
+  asRole<KillSwitchResult>("status_approver", false, "select set_kill_switch($1) as value", [on]);
 
 // One log line for a Discord post that failed: the status code if there was one, never the address.
 export const logNotifyFailed = (status: number | null) =>

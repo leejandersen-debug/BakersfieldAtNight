@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import type { Approval, DecisionResult, LogLine } from "@/lib/status-log";
+import type { Approval, DecisionResult, KillSwitch, KillSwitchResult, LogLine } from "@/lib/status-log";
 
 // The status page's HTML. It has no scripts, analytics, or shared header.
 
@@ -35,6 +35,13 @@ button.reject { background: transparent; color: var(--text); border-color: var(-
 .done { margin: 0 0 1rem; padding: 1rem; border-left: 4px solid var(--green); background: var(--box); }
 .done.no { border-left-color: var(--muted); }
 section { margin: 0 0 2rem; }
+.switch { margin: 0 0 1.5rem; padding: 1rem; border: 2px solid var(--line); border-radius: 8px; background: var(--box); }
+.switch.on { border-color: var(--red); }
+.switch .state { margin: 0 0 .75rem; font-size: 1.15rem; font-weight: 700; }
+.switch.on .state { color: var(--red); }
+.switch form { max-width: none; }
+.switch button { padding: 1.1rem; font-size: 1.25rem; letter-spacing: .02em; }
+button.stop { background: var(--red); color: #fff; border-color: var(--red); }
 `;
 
 // Allows this one style block and a form that posts back here. Everything else is blocked.
@@ -113,8 +120,8 @@ function row(line: LogLine): string {
   const cells = [bakersfieldTime.format(new Date(line.at)), line.actor, line.action, line.target, details];
   // A repeat that changed nothing (duplicate proposal, repeat Approve or Reject) shows in green.
   const ignored = ["propose-duplicate", "approve-replay", "reject-replay"].includes(line.action);
-  // A page to the alerts channel shows in red.
-  const paged = line.action.startsWith("page-");
+  // A page to the alerts channel, and anything about the kill switch, shows in red.
+  const paged = line.action.startsWith("page-") || line.action.includes("kill-switch");
   return `<tr${ignored ? ' class="ignored"' : paged ? ' class="page"' : ""}>${cells.map((cell) => `<td>${escape(cell)}</td>`).join("")}</tr>`;
 }
 
@@ -213,7 +220,49 @@ export function lastRunLine(at: string | null, now = Date.now()): string {
   return `<p class="lastrun${stale ? " stale" : ""}">Last run: ${escape(ago(age))} (${escape(bakersfieldTime.format(new Date(at)))})${stale ? ` · overdue: more than ${staleHours()} hours` : ""}</p>`;
 }
 
-export const logPage = (lines: LogLine[], approvals: Approval[] = [], lastRunAt: string | null = null) => page(200, "Event Sorter", `<h1>Event Sorter</h1>
+// The kill switch: one big button, first on the page. null means the switch couldn't be read; the
+// worker is refused then too (the door treats an unreadable switch as on), and STOP is still offered.
+export function killSwitchSection(sw: KillSwitch | null): string {
+  const stopForm = `<form method="post" action="/status/kill-switch">
+<button class="stop" name="state" value="on">STOP EVERYTHING</button>
+</form>`;
+  if (sw === null) {
+    return `<section class="switch on"><p class="state">Worker: the kill switch can&#39;t be read right now, so the worker can&#39;t run.</p>
+${stopForm}</section>`;
+  }
+  if (sw.missing) {
+    return `<section class="switch on"><p class="state">Worker: STOPPED. The settings row is missing, so the worker is refused until the database is fixed.</p></section>`;
+  }
+  const since = sw.since ? ` since ${escape(bakersfieldTime.format(new Date(sw.since)))}` : "";
+  if (sw.on) {
+    return `<section class="switch on"><p class="state">Worker: STOPPED${since}. Every door call is refused. Your Approve and Reject buttons still work.</p>
+<form method="post" action="/status/kill-switch">
+<button name="state" value="off">Resume</button>
+</form></section>`;
+  }
+  return `<section class="switch"><p class="state">Worker: running${since}. The kill switch is off.</p>
+${stopForm}</section>`;
+}
+
+// What one tap on the switch did, in words.
+export function killSwitchLine(r: KillSwitchResult): { changed: boolean; text: string } {
+  const at = r.at ? ` at ${bakersfieldTime.format(new Date(r.at))}` : "";
+  switch (r.result) {
+    case "on":
+      return { changed: true, text: `Kill switch ON${at}: worker stopped. Every door call from now on is refused.` };
+    case "off":
+      return { changed: true, text: `Kill switch OFF${at}: the worker can run again.` };
+    case "already-on":
+      return { changed: false, text: "The kill switch was already on. Nothing changed." };
+    case "already-off":
+      return { changed: false, text: "The kill switch was already off. Nothing changed." };
+    default:
+      return { changed: false, text: `Nothing changed: ${r.why ?? "the request was refused."}` };
+  }
+}
+
+export const logPage = (lines: LogLine[], approvals: Approval[] = [], lastRunAt: string | null = null, sw: KillSwitch | null = null) => page(200, "Event Sorter", `<h1>Event Sorter</h1>
+${killSwitchSection(sw)}
 ${lastRunLine(lastRunAt)}
 ${approvalsSection(approvals)}
 <section>
