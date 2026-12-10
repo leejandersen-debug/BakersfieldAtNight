@@ -31,7 +31,7 @@ Each Sunday, Lee loads a made-up list of up to 100 Bakersfield evening events, d
 - If a step is blocked, for example a tool you need isn't allowed, stop and report it as failed. Don't work around it.
 
 ## Done means
-The file `sort-run-<YYYY-MM-DD>.md` exists in the reports folder named in your prompt, or in `../sort-reports/` from the repo root if none is named (add `-2`, `-3` and so on if that name is taken). It has these sections:
+If your prompt names a reports folder, the file `sort-run-<YYYY-MM-DD>.md` exists there (add `-2`, `-3` and so on if that name is taken). If your prompt names no reports folder (a hosted run), write no file at all: the report is your final message. Either way, it has these sections:
 1. **Run:** the start time (from your prompt, or the current time if you can tell it; otherwise say you can't), the batch size, how the door was reached (its name), how many events were read, how many needed sorting, how many door calls failed or were repeated, and `request_review`'s answer. If the door answered STOPPED, say so first: that the run ended early because the kill switch was on, how many calls came back STOPPED, and that nothing was saved by them.
 2. **Proposals:** one line per event you sent to `propose`, in id order: id, placement or flag, the door's answer (`saved`, `already-saved` or refused), and the reason you saved. Then the ids left for the next run, or "none". Events whose calls came back STOPPED count as left for the next run.
 3. **Counts:** highlights, regular-listings, leave-offs, unclear and suspicious flags, refused, and left for the next run. They add up to the number that needed sorting.

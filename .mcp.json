@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "bakersfield": {
+      "type": "http",
+      "url": "${DOOR_URL}"
+    }
+  }
+}
