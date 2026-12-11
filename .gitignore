@@ -21,3 +21,6 @@ Builder Checklist/
 
 # Worker run reports belong in ../sort-reports (outside the repo)
 sort-reports/
+
+# Claude Code local settings (permissions, allowed folders): this Mac only, never committed
+.claude/settings.local.json
