@@ -15,6 +15,8 @@ export const TOKEN_SHAPE = /^[A-Za-z0-9_-]{43}$/;
 export type DeliveryItem = {
   event_id: number;
   placement: "highlight" | "regular-listing";
+  name: string; // the event's own text: always escaped, never logged
+  venue: string | null;
   event_date: string | null;
   start_time: string | null;
 };
@@ -70,7 +72,8 @@ h2 { margin: 1.5rem 0 .5rem; font-size: 1.1rem; color: var(--accent); }
 .muted { color: var(--muted); }
 ul { margin: 0; padding: 0; list-style: none; }
 li { padding: .6rem 0; border-bottom: 1px solid var(--line); }
-li b { display: inline-block; min-width: 6.5rem; }
+li .name { font-weight: 600; }
+li .meta { color: var(--muted); font-size: .95rem; }
 `;
 
 // No script, no forms, no frames, no outside requests: only this one style block.
@@ -137,15 +140,17 @@ function when(date: string | null, time: string | null): string {
 
 const made = new Intl.DateTimeFormat("en-US", { timeZone: "America/Los_Angeles", month: "short", day: "numeric", year: "numeric" });
 
-// One delivery. Events are named the way the log names them (their number), with placement, date
-// and start time. Never a name, venue or listing text. Leave-offs only as a count.
+// One delivery: each event's name, date, start time and venue, with its number (the way the log
+// names it). Names, never contents: the listing text stays out. Leave-offs only as a count.
+// Every value is escaped, and the page allows no script.
 export function deliveryPage(d: Delivery): Response {
   const groups = (["highlight", "regular-listing"] as const).map((p) => {
     const items = d.items.filter((i) => i.placement === p);
     if (items.length === 0) return "";
     return `<h2>${PLACE[p]}: ${items.length}</h2>
 <ul>
-${items.map((i) => `<li><b>Event #${escape(i.event_id)}</b> ${escape(when(i.event_date, i.start_time))}</li>`).join("\n")}
+${items.map((i) => `<li><div class="name">${escape(i.name)}</div>
+<div class="meta">${escape(when(i.event_date, i.start_time))} · ${escape(i.venue ?? "no venue given")} · event #${escape(i.event_id)}</div></li>`).join("\n")}
 </ul>`;
   }).join("\n");
   const leftOff = d.left_off > 0 ? `<p class="muted">${escape(d.left_off)} ${d.left_off === 1 ? "event was" : "events were"} left off.</p>` : "";
