@@ -26,6 +26,14 @@ The first delivery: six approved events (five listed, one left off) as a link to
 #213 | Dec 12 12:59:28 PM | owner  | delivery-sent   | deliveries | delivery #1, to #maria-delivery, dry run
 ```
 
+Maria's page, opened from #maria-delivery in a private window with no sign-in: five events by group, each with name, date, time and venue, and the left-off count. It has no buttons, forms or links. (The link's token is blacked out; it is the page's only pass.)
+
+![Delivery #1 as Maria sees it](screenshots/delivery-page.png)
+
+The same link with one character changed opens nothing, the same as any link that doesn't match:
+
+![A changed link: Not found](screenshots/delivery-not-found.png)
+
 ## 2. A gated write: it reaches you, one tap applies it, twice changes nothing
 
 The review message posts to Discord #approvals with a link to the signed-in status page. One tap applies; a repeat changes nothing and is logged as a replay:
