@@ -1,7 +1,7 @@
 import type { NextRequest } from "next/server";
 import { log } from "@/lib/log";
 import { fromThisSite, keyFromForm, keyMatches, signInCookie, STATUS_COOKIE } from "@/lib/status-auth";
-import { approvalsList, killSwitch, lastRun, latestLogLines } from "@/lib/status-log";
+import { approvalsList, deliveriesInfo, killSwitch, lastRun, latestLogLines } from "@/lib/status-log";
 import { lockedPage, logPage, PRIVATE_HEADERS, unavailablePage } from "@/lib/status-page";
 
 // The private status page. It's a route handler, not a page, so it can return a real 401 and
@@ -15,8 +15,13 @@ export async function GET(request: NextRequest) {
       log.error("status_kill_switch_unreadable", { code: (err as { code?: string }).code ?? "unknown" });
       return null;
     });
+    // Deliveries that can't be read leave the rest of the page working.
+    const deliveries = deliveriesInfo().catch((err) => {
+      log.error("status_deliveries_unreadable", { code: (err as { code?: string }).code ?? "unknown" });
+      return null;
+    });
     const [lines, approvals, lastRunAt] = await Promise.all([latestLogLines(), approvalsList(), lastRun()]);
-    return logPage(lines, approvals, lastRunAt, await sw);
+    return logPage(lines, approvals, lastRunAt, await sw, await deliveries);
   } catch (err) {
     // Code only: driver messages can name the database host and role.
     log.error("status_log_unavailable", { code: (err as { code?: string }).code ?? "unknown" });

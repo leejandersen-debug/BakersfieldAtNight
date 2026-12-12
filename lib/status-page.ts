@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import type { Approval, DecisionResult, KillSwitch, KillSwitchResult, LogLine } from "@/lib/status-log";
+import type { Approval, DecisionResult, DeliveriesInfo, KillSwitch, KillSwitchResult, LogLine, MakeDeliveryResult } from "@/lib/status-log";
 
 // The status page's HTML. No analytics or shared header. One script only: LIVE_SCRIPT below, on the
 // signed-in page, pinned by its hash in the CSP so nothing else can run.
@@ -178,6 +178,9 @@ function row(line: LogLine, fresh = false): string {
     line.status_code == null ? "" : `status ${line.status_code}`,
     line.refused_why ? `refused: ${line.refused_why}` : "",
     line.page_kind ? `page: ${line.page_kind}` : "",
+    line.delivery_id == null ? "" : `delivery #${line.delivery_id}`,
+    line.sent_to ? `to ${line.sent_to}` : "",
+    line.dry_run ? "dry run" : "",
   ].filter(Boolean).join(", ");
   const cells = [bakersfieldTime.format(new Date(line.at)), line.actor, line.action, line.target, details];
   // A repeat that changed nothing (duplicate proposal, repeat Approve or Reject) shows in green.
@@ -325,10 +328,59 @@ export function killSwitchLine(r: KillSwitchResult): { changed: boolean; text: s
   }
 }
 
-export const logPage = (lines: LogLine[], approvals: Approval[] = [], lastRunAt: string | null = null, sw: KillSwitch | null = null) => page(200, "Event Sorter", `<h1>Event Sorter</h1>
+// Deliveries: make one from everything approved since the last (never anything marked test), then
+// send its link as a dry run. The links are the recipient's pass, so they show only here.
+const SENT_TO_WORDS: Record<string, string> = { "#maria-delivery": "#maria-delivery", "own-inbox": "your own inbox", "local-outbox": "the local outbox file" };
+
+function deliveryButton(id: number, action: "post" | "mark", label: string, plain = false): string {
+  return `<form method="post" action="/status/delivery">
+<input type="hidden" name="delivery" value="${escape(id)}">
+<button name="action" value="${action}"${plain ? ' class="reject"' : ""}>${label}</button>
+</form>`;
+}
+
+export function deliveriesSection(info: DeliveriesInfo | null): string {
+  if (info === null) {
+    return `<section><h2>Deliveries</h2><p class="muted">Deliveries can&#39;t be read right now.</p></section>`;
+  }
+  const make = Number(info.waiting) > 0
+    ? `<form method="post" action="/status/delivery">
+<button name="action" value="make">Make a delivery (${escape(info.waiting)} approved since the last one)</button>
+</form>`
+    : `<p class="muted">Nothing approved since the last delivery.</p>`;
+  const cards = info.deliveries.map((d) => {
+    const sends = d.sends.length === 0
+      ? `<p class="muted">Not sent yet.</p>`
+      : d.sends.map((x) => `<p class="muted">Sent${x.dry_run ? " (dry run)" : ""} to ${escape(SENT_TO_WORDS[x.sent_to] ?? x.sent_to)} · ${escape(bakersfieldTime.format(new Date(x.at)))}</p>`).join("\n");
+    return `<article class="card">
+<p class="what">Delivery #${escape(d.id)}: ${escape(d.listed)} ${Number(d.listed) === 1 ? "listing" : "listings"}${Number(d.count) > Number(d.listed) ? `, ${escape(Number(d.count) - Number(d.listed))} left off` : ""}</p>
+<p class="muted">Made ${escape(bakersfieldTime.format(new Date(d.created_at)))}</p>
+<p><a href="/d/${escape(d.token)}" rel="noreferrer">The recipient&#39;s link</a> (opens their read-only page)</p>
+${sends}
+<div class="actions">${deliveryButton(d.id, "post", "Post to #maria-delivery")}${deliveryButton(d.id, "mark", "Mark as sent (own inbox)", true)}</div>
+</article>`;
+  }).join("\n");
+  return `<section>
+<h2>Deliveries</h2>
+${make}
+${cards}
+<p class="muted">Every send is a dry run: it goes to a place you control, never to the recipient.</p>
+</section>`;
+}
+
+// The answer to Make a delivery.
+export function deliveryResultLine(r: MakeDeliveryResult): { changed: boolean; text: string } {
+  if (r.result === "made") {
+    return { changed: true, text: `Delivery #${r.delivery_id} made: ${r.listed} ${r.listed === 1 ? "listing" : "listings"}${r.left_off ? `, ${r.left_off} left off` : ""}. Nothing marked test went in. Post it or mark it sent below.` };
+  }
+  return { changed: false, text: "Nothing approved since the last delivery. Nothing was made." };
+}
+
+export const logPage = (lines: LogLine[], approvals: Approval[] = [], lastRunAt: string | null = null, sw: KillSwitch | null = null, deliveries: DeliveriesInfo | null = null) => page(200, "Event Sorter", `<h1>Event Sorter</h1>
 ${killSwitchSection(sw)}
 ${lastRunLine(lastRunAt)}
 ${approvalsSection(approvals)}
+${deliveriesSection(deliveries)}
 <section>
 <h2>Logbook (latest lines)</h2>
 <p id="live-status" class="muted">Live updates need scripts; reload to see new lines.</p>
@@ -373,7 +425,7 @@ export function resultLine(r: DecisionResult): { changed: boolean; text: string 
 
 export const resultPage = (text: string, changed: boolean, discordNote: string) => page(200, "Event Sorter", `<h1>Event Sorter</h1>
 <div class="done${changed ? "" : " no"}"><p>${escape(text)}</p>${discordNote ? `<p class="muted">${escape(discordNote)}</p>` : ""}</div>
-<p><a href="/status">Back to the pending list</a></p>`);
+<p><a href="/status">Back to the status page</a></p>`);
 
 export const badRequestPage = () => page(400, "Event Sorter", `<h1>Event Sorter</h1>
 <p>That request wasn&#39;t understood. Nothing changed.</p>

@@ -13,7 +13,9 @@ const isRequestSpan = (span: ReadableSpan) =>
   (!span.parentSpanContext || span.parentSpanContext.isRemote === true);
 
 // Path only: query strings can carry tokens or emails.
-const pathOf = (target: unknown) => String(target ?? "").split("?")[0];
+// A delivery link's token is the recipient's pass, so it never reaches the logs: /d/<token> is
+// logged as /d/[token].
+const pathOf = (target: unknown) => String(target ?? "").split("?")[0].replace(/^\/d\/[^/]*/, "/d/[token]");
 
 export const requestLogger: SpanProcessor = {
   onStart(span: Span) {

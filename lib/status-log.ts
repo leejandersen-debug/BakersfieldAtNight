@@ -19,7 +19,26 @@ export type LogLine = {
   status_code?: number | null;
   refused_why?: string | null; // missing until migration thirteen has run
   page_kind?: string | null; // missing until migration fourteen has run
+  delivery_id?: number | null; // these three are missing until migration sixteen has run
+  sent_to?: string | null;
+  dry_run?: boolean | null;
 };
+
+// Deliveries, for the status page only (the token is the recipient's link: behind the status key).
+export type SentTo = "#maria-delivery" | "own-inbox" | "local-outbox";
+export type DeliverySummary = {
+  id: number;
+  token: string;
+  created_at: string;
+  count: number;
+  listed: number;
+  sends: { at: string; sent_to: SentTo; dry_run: boolean }[];
+};
+export type DeliveriesInfo = { waiting: number; deliveries: DeliverySummary[] };
+export type MakeDeliveryResult =
+  | { result: "made"; delivery_id: number; count: number; listed: number; left_off: number }
+  | { result: "nothing" };
+export type MarkSentResult = { result: "logged"; at: string } | { result: "refused"; why: string };
 
 // One card on the pending list. Behind the status key only; never sent to Discord or the log.
 export type Approval = {
@@ -101,6 +120,18 @@ export const lastRun = () =>
 export const decide = (decision: Decision, proposalId: number) =>
   asRole<DecisionResult>("status_approver", false,
     decision === "approve" ? "select approve_proposal($1) as value" : "select reject_proposal($1) as value", [proposalId]);
+
+// Deliveries: the newest ten with their links and dry-run sends, and how many approved events
+// (not marked test) wait for the next one. Read as status_reader. Check the key first.
+export const deliveriesInfo = () => asRole<DeliveriesInfo>("status_reader", true, "select read_deliveries() as value");
+
+// Gathers everything approved since the last delivery (never anything marked test) into one new
+// delivery with its own random link. As status_approver. Check the key and fromThisSite first.
+export const makeDelivery = () => asRole<MakeDeliveryResult>("status_approver", false, "select make_delivery() as value");
+
+// Logs where a delivery's link went: always a dry run for now. Check the key and fromThisSite first.
+export const markDeliverySent = (deliveryId: number, sentTo: SentTo) =>
+  asRole<MarkSentResult>("status_approver", false, "select mark_delivery_sent($1, $2) as value", [deliveryId, sentTo]);
 
 // The kill switch. "on" is true when the switch is on, and also when the settings row is missing
 // (the worker is refused either way). "since" is the newest flip, or null if it has never flipped.
