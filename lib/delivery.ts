@@ -79,7 +79,7 @@ li .meta { color: var(--muted); font-size: .95rem; }
 .disclosure p, .standing p { margin: 0 0 .4rem; }
 .disclosure p:last-child, .standing p:last-child { margin-bottom: 0; }
 .standing { margin: 1rem 0; }
-.contact { margin-top: 1.5rem; padding-top: .75rem; border-top: 1px solid var(--line); }
+.contact { margin-top: 1.5rem; }
 `;
 
 // No script, no forms, no frames, no outside requests: only this one style block.
@@ -171,7 +171,7 @@ ${items.map((i) => `<li><div class="name">${escape(i.name)}</div>
 <p>To say no, reply in ${channel} and ${owner} will stop sending these.${practice}</p>
 </div>`;
   const leftOff = d.left_off > 0
-    ? `${owner} left ${escape(d.left_off)} ${d.left_off === 1 ? "event" : "events"} out of this list. `
+    ? `${owner} also checked ${escape(d.left_off)} more ${d.left_off === 1 ? "event" : "events"} and chose to keep ${d.left_off === 1 ? "it" : "them"} off this list. `
     : "";
   // Where this list stands, said before the list rather than after it.
   const standing = `<div class="standing">
