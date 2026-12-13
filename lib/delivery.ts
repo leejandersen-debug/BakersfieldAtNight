@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { attachDatabasePool } from "@vercel/functions";
 import { Pool } from "pg";
 import { withVerifyFull } from "@/lib/db";
+import { OWNER_NAME, PRACTICE_RUN, RECIPIENT_NAME, REPLY_CHANNEL } from "@/lib/handoff";
 import { log } from "@/lib/log";
 
 // The recipient's page: one delivery, read by its link's token, and nothing else.
@@ -74,6 +75,11 @@ ul { margin: 0; padding: 0; list-style: none; }
 li { padding: .6rem 0; border-bottom: 1px solid var(--line); }
 li .name { font-weight: 600; }
 li .meta { color: var(--muted); font-size: .95rem; }
+.disclosure { margin: 1rem 0; padding: .75rem 1rem; border: 2px solid var(--accent); border-radius: .5rem; }
+.disclosure p, .standing p { margin: 0 0 .4rem; }
+.disclosure p:last-child, .standing p:last-child { margin-bottom: 0; }
+.standing { margin: 1rem 0; }
+.contact { margin-top: 1.5rem; padding-top: .75rem; border-top: 1px solid var(--line); }
 `;
 
 // No script, no forms, no frames, no outside requests: only this one style block.
@@ -153,9 +159,28 @@ ${items.map((i) => `<li><div class="name">${escape(i.name)}</div>
 <div class="meta">${escape(when(i.event_date, i.start_time))} · ${escape(i.venue ?? "no venue given")} · event #${escape(i.event_id)}</div></li>`).join("\n")}
 </ul>`;
   }).join("\n");
-  const leftOff = d.left_off > 0 ? `<p class="muted">${escape(d.left_off)} ${d.left_off === 1 ? "event was" : "events were"} left off.</p>` : "";
+  const owner = escape(OWNER_NAME);
+  const channel = escape(REPLY_CHANNEL);
+  const practice = PRACTICE_RUN
+    ? ` (This is a practice run: ${escape(RECIPIENT_NAME)} hasn't been added to ${channel} yet.)`
+    : "";
+  // The line: who made it, what it looked at, what it can't do alone, how to say no. Above the
+  // list, normal size. It never quotes an event.
+  const disclosure = `<div class="disclosure">
+<p><strong>Prepared by an AI worker and reviewed by ${owner} before it reached you.</strong> The worker looked at a made-up sample list of Bakersfield events; the ones below are the ones ${owner} approved. It can't change or send anything without ${owner}'s approval.</p>
+<p>To say no, reply in ${channel} and ${owner} will stop sending these.${practice}</p>
+</div>`;
+  const leftOff = d.left_off > 0
+    ? `${owner} left ${escape(d.left_off)} ${d.left_off === 1 ? "event" : "events"} out of this list. `
+    : "";
+  // Where this list stands, said before the list rather than after it.
+  const standing = `<div class="standing">
+<p>${leftOff}This list is finished: you don't need to do anything with it. Other events may still be waiting for ${owner} to check, so it may not be everything.</p>
+</div>`;
   return page(200, "Bakersfield-At-Night listings", `<h1>Bakersfield-At-Night listings</h1>
-<p class="muted">Delivery #${escape(d.delivery_id)} · ${escape(made.format(new Date(d.created_at)))} · read-only</p>
+<p class="muted">Delivery #${escape(d.delivery_id)} · ${escape(made.format(new Date(d.created_at)))}</p>
+${disclosure}
+${standing}
 ${groups || "<p>No listings in this delivery.</p>"}
-${leftOff}`);
+<p class="contact">Questions, or something looks wrong? Reply in ${channel}; it goes to ${owner}.${practice}</p>`);
 }

@@ -1,5 +1,6 @@
 import type { NextRequest } from "next/server";
 import { postToDiscord } from "@/lib/discord";
+import { OWNER_NAME, PRACTICE_RUN, RECIPIENT_NAME } from "@/lib/handoff";
 import { log } from "@/lib/log";
 import { fromThisSite, keyMatches, readForm, STATUS_COOKIE } from "@/lib/status-auth";
 import { deliveriesInfo, logNotifyFailed, makeDelivery, markDeliverySent, type SentTo } from "@/lib/status-log";
@@ -52,7 +53,7 @@ export async function POST(request: NextRequest) {
     const link = `${proto}://${host}/d/${d.token}`;
     let status: number | null = null;
     const posted = await postToDiscord(
-      `**Bakersfield-At-Night: listings for Maria** (delivery #${deliveryId}, ${d.listed} ${Number(d.listed) === 1 ? "listing" : "listings"}, dry run)\n${link}`,
+      `**Bakersfield-At-Night: listings for ${RECIPIENT_NAME}** (delivery #${deliveryId}, ${d.listed} ${Number(d.listed) === 1 ? "listing" : "listings"}${PRACTICE_RUN ? ", practice run" : ""})\nPrepared by an AI worker and reviewed by ${OWNER_NAME} before it reached you.\n${link}`,
       {
         envVar: "DELIVERY_WEBHOOK_URL",
         onFailure: (f) => {
