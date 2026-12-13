@@ -7,8 +7,10 @@ import { log } from "@/lib/log";
 
 // The recipient's page: one delivery, read by its link's token, and nothing else.
 // It has its own database login (DELIVERY_DATABASE_URL → delivery_login), which can only
-// "set local role delivery_reader" and run read_delivery(). It never uses the status page's login,
-// which can approve. No sign-in, no forms, no script, no links to the status page.
+// "set local role delivery_reader" and run read_delivery(), record_delivery_visit() and
+// record_delivery_answer(). It never uses the status page's login, which can approve.
+// No sign-in, no script, no links to the status page. Its only forms are the two answer buttons,
+// which post back to the same link and change nothing but one answer row and one log line.
 // Never log the token: it is the recipient's pass.
 
 export const TOKEN_SHAPE = /^[A-Za-z0-9_-]{43}$/;
@@ -21,7 +23,19 @@ export type DeliveryItem = {
   event_date: string | null;
   start_time: string | null;
 };
-export type Delivery = { delivery_id: number; created_at: string; items: DeliveryItem[]; left_off: number };
+export type Answer = "looks-right" | "fix-this";
+export type Delivery = {
+  delivery_id: number;
+  created_at: string;
+  items: DeliveryItem[];
+  left_off: number;
+  answer?: { answer: Answer; answered_at: string } | null; // missing until migration eighteen has run
+};
+export type VisitKind = "opened" | "preview";
+export type AnswerResult =
+  | { result: "answered" | "replay"; delivery_id: number; answer: Answer; answered_at: string }
+  | { result: "not-found" }
+  | { result: "refused"; why: string };
 
 const pool = process.env.DELIVERY_DATABASE_URL
   ? new Pool({
@@ -38,27 +52,53 @@ if (pool) {
   pool.on("error", (err) => log.warn("delivery_idle_client_error", { code: (err as { code?: string }).code ?? "unknown" }));
 }
 
-// The delivery for this exact token, or null. Read-only, as delivery_reader.
-export async function readDelivery(token: string): Promise<Delivery | null> {
-  if (!TOKEN_SHAPE.test(token)) return null; // never reaches the database
+// Runs one statement as delivery_reader and returns its first row's value.
+async function asReader<T>(readOnly: boolean, sql: string, values: unknown[]): Promise<T> {
   if (!pool) throw new Error("DELIVERY_DATABASE_URL is not set");
   const client = await pool.connect();
   const onError = () => {};
   client.on("error", onError);
   let failed = true;
   try {
-    await client.query("begin read only");
+    await client.query(readOnly ? "begin read only" : "begin");
     await client.query("set local statement_timeout = '5s'");
     await client.query("set local role delivery_reader");
-    const { rows } = await client.query("select read_delivery($1) as value", [token]);
-    await client.query("commit");
+    const { rows } = await client.query(sql, values);
+    const done = await client.query("commit");
+    // Postgres answers a commit with ROLLBACK, not an error, if the transaction had failed.
+    if (done.command !== "COMMIT") throw new Error("the commit was not confirmed");
     failed = false;
-    return (rows[0]?.value ?? null) as Delivery | null;
+    return (rows[0]?.value ?? null) as T;
   } finally {
     client.release(failed);
     if (!failed) client.off("error", onError);
   }
 }
+
+// The delivery for this exact token, or null. Read-only, as delivery_reader.
+export async function readDelivery(token: string): Promise<Delivery | null> {
+  if (!TOKEN_SHAPE.test(token)) return null; // never reaches the database
+  return asReader<Delivery | null>(true, "select read_delivery($1) as value", [token]);
+}
+
+// One load of the page: an open, or a link previewer. At most one line of each kind per delivery
+// per minute (the database decides).
+export async function recordVisit(token: string, kind: VisitKind): Promise<void> {
+  if (!TOKEN_SHAPE.test(token)) return;
+  await asReader<unknown>(false, "select record_delivery_visit($1, $2) as value", [token, kind]);
+}
+
+// Looks right or Fix this. The first answer is kept; a later press is a replay that changes nothing.
+export async function recordAnswer(token: string, answer: Answer, note: string | null): Promise<AnswerResult> {
+  if (!TOKEN_SHAPE.test(token)) return { result: "not-found" };
+  return asReader<AnswerResult>(false, "select record_delivery_answer($1, $2, $3) as value", [token, answer, note]);
+}
+
+// Link previewers name themselves when they ask for a page. A load from one of these is logged
+// as a preview, never as an open. So is a load with no user agent at all (no browser sends none).
+// Anything else that loads the page counts as opened: a hint, not proof.
+const PREVIEWERS = /discordbot|slackbot|slack-imgproxy|twitterbot|facebookexternalhit|whatsapp|telegrambot|linkedinbot|skypeuripreview|microsoftpreview|applebot|redditbot|embedly|iframely|mastodon|bluesky|cardyb|googlebot|bingbot|bingpreview|duckduckbot/i;
+export const isPreviewer = (userAgent: string | null) => !userAgent || PREVIEWERS.test(userAgent);
 
 // ── The page ──────────────────────────────────────────────────────────────
 
@@ -80,13 +120,22 @@ li .meta { color: var(--muted); font-size: .95rem; }
 .disclosure p:last-child, .standing p:last-child { margin-bottom: 0; }
 .standing { margin: 1rem 0; }
 .contact { margin-top: 1.5rem; }
+.answer { margin: 1.5rem 0 0; padding: .75rem 1rem; border: 1px solid var(--line); border-radius: .5rem; }
+.answer h2 { margin-top: 0; }
+.answer form { margin: .5rem 0; }
+.answer label { display: block; margin: .5rem 0 .25rem; }
+.answer textarea { width: 100%; min-height: 5rem; font: inherit; padding: .4rem; border: 1px solid var(--line); border-radius: .3rem; background: var(--bg); color: var(--text); }
+.answer button { font: inherit; padding: .45rem 1rem; border-radius: .4rem; border: 2px solid var(--accent); background: var(--bg); color: var(--text); cursor: pointer; }
+.answer button.yes { background: var(--accent); color: var(--bg); }
+.notice { padding: .6rem 1rem; border-left: 4px solid var(--accent); margin: 1rem 0; }
 `;
 
-// No script, no forms, no frames, no outside requests: only this one style block.
+// No script, no frames, no images, no outside requests: only this one style block. Forms may post
+// to this site only (the two answer buttons post back to the same link).
 const CSP = [
   "default-src 'none'",
   `style-src 'sha256-${createHash("sha256").update(STYLE, "utf8").digest("base64")}'`,
-  "form-action 'none'",
+  "form-action 'self'",
   "frame-ancestors 'none'",
   "base-uri 'none'",
 ].join("; ");
@@ -145,11 +194,17 @@ function when(date: string | null, time: string | null): string {
 }
 
 const made = new Intl.DateTimeFormat("en-US", { timeZone: "America/Los_Angeles", month: "short", day: "numeric", year: "numeric" });
+const answeredAt = new Intl.DateTimeFormat("en-US", { timeZone: "America/Los_Angeles", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+export const ANSWER_WORDS: Record<Answer, string> = { "looks-right": "Looks right", "fix-this": "Fix this" };
+export const NOTE_MAX = 500;
+
+// What the page says right after a button press. Fixed words only: never the note.
+export type Notice = "answered" | "replay" | "note-too-long" | "not-accepted";
 
 // One delivery: each event's name, date, start time and venue, with its number (the way the log
 // names it). Names, never contents: the listing text stays out. Leave-offs only as a count.
 // Every value is escaped, and the page allows no script.
-export function deliveryPage(d: Delivery): Response {
+export function deliveryPage(d: Delivery, notice: Notice | null = null): Response {
   const groups = (["highlight", "regular-listing"] as const).map((p) => {
     const items = d.items.filter((i) => i.placement === p);
     if (items.length === 0) return "";
@@ -167,20 +222,44 @@ ${items.map((i) => `<li><div class="name">${escape(i.name)}</div>
   // The line: who made it, what it looked at, what it can't do alone, how to say no. Above the
   // list, normal size. It never quotes an event.
   const disclosure = `<div class="disclosure">
-<p><strong>Prepared by an AI worker and reviewed by ${owner} before it reached you.</strong> The worker looked at a made-up sample list of Bakersfield events; the ones below are the ones ${owner} approved. It can't change or send anything without ${owner}'s approval.</p>
-<p>To say no, reply in ${channel} and ${owner} will stop sending these.${practice}</p>
+<p><strong>Prepared by an AI worker and reviewed by ${owner} before it reached you.</strong> The worker looked at a made-up sample list of Bakersfield events; the ones below are the ones ${owner} approved. It can't change anything without ${owner}'s approval, and your answer below changes nothing on its own.</p>
+<p>To say no, press Fix this below, or reply in ${channel}, and ${owner} will stop sending these.${practice}</p>
 </div>`;
   const leftOff = d.left_off > 0
     ? `${owner} also checked ${escape(d.left_off)} more ${d.left_off === 1 ? "event" : "events"} and chose to keep ${d.left_off === 1 ? "it" : "them"} off this list. `
     : "";
   // Where this list stands, said before the list rather than after it.
   const standing = `<div class="standing">
-<p>${leftOff}This list is finished: you don't need to do anything with it. Other events may still be waiting for ${owner} to check, so it may not be everything.</p>
+<p>${leftOff}This list is finished: you don't have to do anything with it. Other events may still be waiting for ${owner} to check, so it may not be everything.</p>
 </div>`;
+  // The two answer buttons, or the answer already given. They post back to this same link.
+  const kept = d.answer ?? null;
+  const answer = kept
+    ? `<section class="answer"><h2>Your answer</h2>
+<p>You answered <strong>${escape(ANSWER_WORDS[kept.answer] ?? kept.answer)}</strong> on ${escape(answeredAt.format(new Date(kept.answered_at)))}. It changes nothing on its own: ${owner} sees it and decides what happens next.</p>
+</section>`
+    : `<section class="answer"><h2>Does this list look right?</h2>
+<p>Your answer goes to ${owner}. It changes nothing on its own.</p>
+<form method="post"><button class="yes" name="answer" value="looks-right">Looks right</button></form>
+<form method="post">
+<label for="note">What needs fixing? (optional, up to ${NOTE_MAX} characters)</label>
+<textarea id="note" name="note" maxlength="${NOTE_MAX}"></textarea>
+<button name="answer" value="fix-this">Fix this</button>
+</form>
+</section>`;
+  const NOTICES: Record<Notice, string> = {
+    answered: `Thank you: your answer is in, and ${owner} will see it.`,
+    replay: `You had already answered this list, so nothing changed.`,
+    "note-too-long": `Nothing was saved: the note is longer than ${NOTE_MAX} characters.`,
+    "not-accepted": `Nothing was saved: that answer wasn't accepted. Try the buttons on this page again.`,
+  };
+  const top = notice ? `<p class="notice">${NOTICES[notice]}</p>` : "";
   return page(200, "Bakersfield-At-Night listings", `<h1>Bakersfield-At-Night listings</h1>
 <p class="muted">Delivery #${escape(d.delivery_id)} · ${escape(made.format(new Date(d.created_at)))}</p>
+${top}
 ${disclosure}
 ${standing}
 ${groups || "<p>No listings in this delivery.</p>"}
+${answer}
 <p class="contact">Questions, or something looks wrong? Reply in ${channel}; it goes to ${owner}.${practice}</p>`);
 }

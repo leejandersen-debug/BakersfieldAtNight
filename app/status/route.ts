@@ -1,6 +1,6 @@
 import type { NextRequest } from "next/server";
 import { log } from "@/lib/log";
-import { fromThisSite, keyFromForm, keyMatches, signInCookie, STATUS_COOKIE } from "@/lib/status-auth";
+import { fromThisSite, keyFromForm, keyMatches, ownerVisitCookie, signInCookie, STATUS_COOKIE } from "@/lib/status-auth";
 import { approvalsList, deliveriesInfo, killSwitch, lastRun, latestLogLines } from "@/lib/status-log";
 import { lockedPage, logPage, PRIVATE_HEADERS, unavailablePage } from "@/lib/status-page";
 
@@ -21,7 +21,11 @@ export async function GET(request: NextRequest) {
       return null;
     });
     const [lines, approvals, lastRunAt] = await Promise.all([latestLogLines(), approvalsList(), lastRun()]);
-    return logPage(lines, approvals, lastRunAt, await sw, await deliveries);
+    const res = logPage(lines, approvals, lastRunAt, await sw, await deliveries);
+    // Marks this browser as Lee's for the delivery page, so Lee's own visits aren't logged as opens.
+    const visit = ownerVisitCookie();
+    if (visit) res.headers.append("Set-Cookie", visit);
+    return res;
   } catch (err) {
     // Code only: driver messages can name the database host and role.
     log.error("status_log_unavailable", { code: (err as { code?: string }).code ?? "unknown" });
@@ -34,8 +38,9 @@ export async function POST(request: NextRequest) {
   if (!fromThisSite(request)) return lockedPage();
   const key = await keyFromForm(request);
   if (key === null || !keyMatches(key)) return lockedPage();
-  return new Response(null, {
-    status: 303,
-    headers: { ...PRIVATE_HEADERS, Location: "/status", "Set-Cookie": signInCookie(key) },
-  });
+  const headers = new Headers({ ...PRIVATE_HEADERS, Location: "/status" });
+  headers.append("Set-Cookie", signInCookie(key));
+  const visit = ownerVisitCookie();
+  if (visit) headers.append("Set-Cookie", visit);
+  return new Response(null, { status: 303, headers });
 }

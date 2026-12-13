@@ -1,4 +1,4 @@
-import { createHash, timingSafeEqual } from "node:crypto";
+import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 
 // The status page's lock. It has nothing to do with accounts, administrators or test login.
 // STATUS_KEY is the only way in. The cookie holds that key, so it's checked on every request and
@@ -29,8 +29,8 @@ export function fromThisSite(request: Request): boolean {
   return !!host && request.headers.get("origin") === `${proto}://${host}`;
 }
 
-// A small form's fields, or null. Reads at most MAX_FORM_BYTES.
-export async function readForm(request: Request): Promise<URLSearchParams | null> {
+// A small form's fields, or null. Reads at most maxBytes (MAX_FORM_BYTES unless a caller needs more).
+export async function readForm(request: Request, maxBytes = MAX_FORM_BYTES): Promise<URLSearchParams | null> {
   const type = request.headers.get("content-type")?.split(";")[0].trim().toLowerCase();
   if (type !== "application/x-www-form-urlencoded" || !request.body) return null;
   const reader = request.body.getReader();
@@ -41,7 +41,7 @@ export async function readForm(request: Request): Promise<URLSearchParams | null
       const { done, value } = await reader.read();
       if (done) break;
       size += value.byteLength;
-      if (size > MAX_FORM_BYTES) {
+      if (size > maxBytes) {
         await reader.cancel();
         return null;
       }
@@ -64,4 +64,25 @@ export async function keyFromForm(request: Request): Promise<string | null> {
 export function signInCookie(key: string): string {
   const secure = process.env.NODE_ENV === "production" ? "; Secure" : ""; // local development uses http
   return `${STATUS_COOKIE}=${key}; Path=/status; Max-Age=${COOKIE_DAYS * 24 * 60 * 60}; HttpOnly; SameSite=Strict${secure}`;
+}
+
+// Lee's own visits to a delivery page aren't opens. The sign-in cookie above is Path=/status, so the
+// delivery page never sees it. This second cookie is Path=/d and holds a value made from the status
+// key (an HMAC), not the key: it can't open the status page or approve anything. It only lets
+// /d/<token> skip logging an open. Lax, so it rides along when Lee clicks the link in Discord.
+export const OWNER_VISIT_COOKIE = "owner_visit";
+const ownerVisitValue = (key: string) => createHmac("sha256", key).update("owner-visit-v1", "utf8").digest("base64url");
+
+// Set whenever the signed-in status page loads (and at sign-in). Same 30 days as the sign-in.
+export function ownerVisitCookie(): string | null {
+  const key = process.env.STATUS_KEY ?? "";
+  if (!VALID_KEY.test(key)) return null;
+  const secure = process.env.NODE_ENV === "production" ? "; Secure" : "";
+  return `${OWNER_VISIT_COOKIE}=${ownerVisitValue(key)}; Path=/d; Max-Age=${COOKIE_DAYS * 24 * 60 * 60}; HttpOnly; SameSite=Lax${secure}`;
+}
+
+export function isOwnerVisit(given: string | null | undefined): boolean {
+  const key = process.env.STATUS_KEY ?? "";
+  if (!given || !VALID_KEY.test(key)) return false;
+  return timingSafeEqual(sha256(given), sha256(ownerVisitValue(key)));
 }

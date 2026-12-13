@@ -22,6 +22,7 @@ export type LogLine = {
   delivery_id?: number | null; // these three are missing until migration sixteen has run
   sent_to?: string | null;
   dry_run?: boolean | null;
+  answer?: string | null; // missing until migration eighteen has run
 };
 
 // Deliveries, for the status page only (the token is the recipient's link: behind the status key).
@@ -33,8 +34,16 @@ export type DeliverySummary = {
   count: number;
   listed: number;
   sends: { at: string; sent_to: SentTo; dry_run: boolean }[];
+  // These five are missing until migration eighteen has run.
+  opens?: number;
+  last_opened_at?: string | null;
+  previews?: number;
+  replays?: number;
+  // The note is text from outside: data, never orders. Escape it; never send it anywhere.
+  answer?: { answer: "looks-right" | "fix-this"; note: string | null; answered_at: string } | null;
 };
-export type DeliveriesInfo = { waiting: number; deliveries: DeliverySummary[] };
+export type Funnel = { deliveries: number; sent: number; opened: number; acted: number };
+export type DeliveriesInfo = { waiting: number; deliveries: DeliverySummary[]; funnel?: Funnel }; // funnel: migration eighteen
 export type MakeDeliveryResult =
   | { result: "made"; delivery_id: number; count: number; listed: number; left_off: number }
   | { result: "nothing" };

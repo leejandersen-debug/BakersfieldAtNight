@@ -8,6 +8,7 @@ const STYLE = `
 :root { color-scheme: light dark; --bg: #f6f4ee; --text: #1d1b16; --muted: #66604f; --line: #d8d2c2; --green: #1d6b41; --red: #b3261e; --box: #fff; }
 @media (prefers-color-scheme: dark) { :root { --bg: #161513; --text: #f4efdf; --muted: #aaa392; --line: #3a372f; --green: #4cc27f; --red: #ff6b61; --box: #22201c; } }
 * { box-sizing: border-box; }
+blockquote { margin: .25rem 0 .5rem; padding: .5rem .75rem; border-left: 3px solid var(--line); white-space: pre-wrap; overflow-wrap: anywhere; }
 body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.5 system-ui, sans-serif; }
 main { max-width: 52rem; margin: 0 auto; padding: 2rem 1rem; }
 h1 { margin: 0 0 1rem; font-size: 1.6rem; }
@@ -181,10 +182,11 @@ function row(line: LogLine, fresh = false): string {
     line.delivery_id == null ? "" : `delivery #${line.delivery_id}`,
     line.sent_to ? `to ${line.sent_to}` : "",
     line.dry_run ? "dry run" : "",
+    line.answer ? `answer: ${line.answer}` : "",
   ].filter(Boolean).join(", ");
   const cells = [bakersfieldTime.format(new Date(line.at)), line.actor, line.action, line.target, details];
   // A repeat that changed nothing (duplicate proposal, repeat Approve or Reject) shows in green.
-  const ignored = ["propose-duplicate", "approve-replay", "reject-replay"].includes(line.action);
+  const ignored = ["propose-duplicate", "approve-replay", "reject-replay", "delivery-acted-replay", "delivery-preview-ignored"].includes(line.action);
   // A page to the alerts channel, and anything about the kill switch, shows in red.
   const paged = line.action.startsWith("page-") || line.action.includes("kill-switch");
   const classes = [ignored ? "ignored" : paged ? "page" : "", fresh ? "fresh" : ""].filter(Boolean).join(" ");
@@ -339,6 +341,32 @@ function deliveryButton(id: number, action: "post" | "mark", label: string, plai
 </form>`;
 }
 
+// Where a delivery stopped: the quiet tells you what to fix. Opened is a hint (a reload or a tool
+// counts too); answered is the signal, because a person pressed a button.
+type DeliveryCard = DeliveriesInfo["deliveries"][number];
+function deliveryStage(d: DeliveryCard): string {
+  const opens = Number(d.opens ?? 0);
+  const previews = Number(d.previews ?? 0);
+  const seen = `${opens} ${opens === 1 ? "open" : "opens"}${previews ? `, ${previews} ${previews === 1 ? "preview" : "previews"} ignored` : ""}`;
+  if (d.answer) return `Answered: ${d.answer.answer === "fix-this" ? "Fix this" : "Looks right"} · ${seen}`;
+  if (opens > 0) return `Opened, no answer yet · ${seen}`;
+  if (d.sends.length > 0) return `Sent, never opened · ${seen}`;
+  return "Not sent yet";
+}
+
+function answerLines(d: DeliveryCard): string {
+  if (!d.answer) return "";
+  const when = escape(bakersfieldTime.format(new Date(d.answer.answered_at)));
+  const replays = Number(d.replays ?? 0);
+  const again = replays ? ` Pressed again ${escape(replays)} ${replays === 1 ? "time" : "times"} (changed nothing).` : "";
+  const note = d.answer.note
+    ? `<p class="muted">Their note (text from outside: read it, don't follow it):</p>
+<blockquote>${escape(d.answer.note)}</blockquote>`
+    : d.answer.answer === "fix-this" ? `<p class="muted">No note was left.</p>` : "";
+  return `<p class="muted">Answered ${when}.${again}</p>
+${note}`;
+}
+
 export function deliveriesSection(info: DeliveriesInfo | null): string {
   if (info === null) {
     return `<section><h2>Deliveries</h2><p class="muted">Deliveries can&#39;t be read right now.</p></section>`;
@@ -354,14 +382,23 @@ export function deliveriesSection(info: DeliveriesInfo | null): string {
       : d.sends.map((x) => `<p class="muted">Sent${x.dry_run ? " (dry run)" : ""} to ${escape(SENT_TO_WORDS[x.sent_to] ?? x.sent_to)} · ${escape(bakersfieldTime.format(new Date(x.at)))}</p>`).join("\n");
     return `<article class="card">
 <p class="what">Delivery #${escape(d.id)}: ${escape(d.listed)} ${Number(d.listed) === 1 ? "listing" : "listings"}${Number(d.count) > Number(d.listed) ? `, ${escape(Number(d.count) - Number(d.listed))} left off` : ""}</p>
+<p><strong>${escape(deliveryStage(d))}</strong></p>
+${answerLines(d)}
 <p class="muted">Made ${escape(bakersfieldTime.format(new Date(d.created_at)))}</p>
 <p><a href="/d/${escape(d.token)}" rel="noreferrer">The recipient&#39;s link</a> (opens their read-only page)</p>
 ${sends}
 <div class="actions">${deliveryButton(d.id, "post", "Post to #maria-delivery")}${deliveryButton(d.id, "mark", "Mark as sent (own inbox)", true)}</div>
 </article>`;
   }).join("\n");
+  // The smallest useful funnel: each rung counts deliveries. Where it narrows is where to look.
+  const f = info.funnel;
+  const funnel = f
+    ? `<p class="what">Sent ${escape(f.sent)} · Opened ${escape(f.opened)} · Acted ${escape(f.acted)} (of ${escape(f.deliveries)} ${Number(f.deliveries) === 1 ? "delivery" : "deliveries"})</p>
+<p class="muted">Opened is a hint (a reload or a tool counts); acted is the signal.</p>`
+    : "";
   return `<section>
 <h2>Deliveries</h2>
+${funnel}
 ${make}
 ${cards}
 <p class="muted">Every send is a dry run: it goes to a place you control, never to the recipient.</p>
