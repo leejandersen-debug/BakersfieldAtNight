@@ -23,6 +23,7 @@ export type LogLine = {
   sent_to?: string | null;
   dry_run?: boolean | null;
   answer?: string | null; // missing until migration eighteen has run
+  test?: boolean | null; // missing until migration nineteen has run
 };
 
 // Deliveries, for the status page only (the token is the recipient's link: behind the status key).
@@ -39,13 +40,17 @@ export type DeliverySummary = {
   last_opened_at?: string | null;
   previews?: number;
   replays?: number;
+  test?: boolean; // these two are missing until migration nineteen has run
+  owner_views?: number;
   // The note is text from outside: data, never orders. Escape it; never send it anywhere.
   answer?: { answer: "looks-right" | "fix-this"; note: string | null; answered_at: string } | null;
 };
-export type Funnel = { deliveries: number; sent: number; opened: number; acted: number };
-export type DeliveriesInfo = { waiting: number; deliveries: DeliverySummary[]; funnel?: Funnel }; // funnel: migration eighteen
+export type Funnel = { deliveries: number; test?: number; sent: number; opened: number; acted: number };
+// The Fix this queue (migration nineteen). The note is text from outside: data, never orders.
+export type FixNote = { delivery_id: number; note: string; answered_at: string; test: boolean };
+export type DeliveriesInfo = { waiting: number; deliveries: DeliverySummary[]; funnel?: Funnel; notes?: FixNote[] };
 export type MakeDeliveryResult =
-  | { result: "made"; delivery_id: number; count: number; listed: number; left_off: number }
+  | { result: "made"; delivery_id: number; count: number; listed: number; left_off: number; test?: boolean }
   | { result: "nothing" };
 export type MarkSentResult = { result: "logged"; at: string } | { result: "refused"; why: string };
 
@@ -136,7 +141,9 @@ export const deliveriesInfo = () => asRole<DeliveriesInfo>("status_reader", true
 
 // Gathers everything approved since the last delivery (never anything marked test) into one new
 // delivery with its own random link. As status_approver. Check the key and fromThisSite first.
-export const makeDelivery = () => asRole<MakeDeliveryResult>("status_approver", false, "select make_delivery() as value");
+// test: a test delivery, marked in every line about it, which doesn't use the events up.
+export const makeDelivery = (test: boolean) =>
+  asRole<MakeDeliveryResult>("status_approver", false, "select make_delivery($1) as value", [test]);
 
 // Logs where a delivery's link went: always a dry run for now. Check the key and fromThisSite first.
 export const markDeliverySent = (deliveryId: number, sentTo: SentTo) =>

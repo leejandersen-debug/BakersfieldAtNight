@@ -30,8 +30,9 @@ export type Delivery = {
   items: DeliveryItem[];
   left_off: number;
   answer?: { answer: Answer; answered_at: string } | null; // missing until migration eighteen has run
+  test?: boolean; // missing until migration nineteen has run
 };
-export type VisitKind = "opened" | "preview";
+export type VisitKind = "opened" | "preview" | "owner";
 export type AnswerResult =
   | { result: "answered" | "replay"; delivery_id: number; answer: Answer; answered_at: string }
   | { result: "not-found" }
@@ -127,6 +128,8 @@ li .meta { color: var(--muted); font-size: .95rem; }
 .answer textarea { width: 100%; min-height: 5rem; font: inherit; padding: .4rem; border: 1px solid var(--line); border-radius: .3rem; background: var(--bg); color: var(--text); }
 .answer button { font: inherit; padding: .45rem 1rem; border-radius: .4rem; border: 2px solid var(--accent); background: var(--bg); color: var(--text); cursor: pointer; }
 .answer button.yes { background: var(--accent); color: var(--bg); }
+.answer summary { display: inline-block; cursor: pointer; padding: .45rem 1rem; border-radius: .4rem; border: 2px solid var(--accent); }
+.answer details[open] summary { margin-bottom: .25rem; }
 .notice { padding: .6rem 1rem; border-left: 4px solid var(--accent); margin: 1rem 0; }
 `;
 
@@ -199,7 +202,7 @@ export const ANSWER_WORDS: Record<Answer, string> = { "looks-right": "Looks righ
 export const NOTE_MAX = 500;
 
 // What the page says right after a button press. Fixed words only: never the note.
-export type Notice = "answered" | "replay" | "note-too-long" | "not-accepted";
+export type Notice = "answered" | "replay" | "note-too-long" | "note-missing" | "not-accepted";
 
 // One delivery: each event's name, date, start time and venue, with its number (the way the log
 // names it). Names, never contents: the listing text stays out. Leave-offs only as a count.
@@ -236,27 +239,39 @@ ${items.map((i) => `<li><div class="name">${escape(i.name)}</div>
     answered: `Thank you: your answer is in, and ${owner} will see it.`,
     replay: `You had already answered this list, so nothing changed.`,
     "note-too-long": `Nothing was saved: the note is longer than ${NOTE_MAX} characters.`,
+    "note-missing": `Nothing was saved: Fix this needs a few words about what should change.`,
     "not-accepted": `Nothing was saved: that answer wasn't accepted. Try the buttons on this page again.`,
   };
   // The two answer buttons, or the answer already given. They post back to this same link.
   const kept = d.answer ?? null;
+  const buttons = `<form method="post"><button class="yes" name="answer" value="looks-right">Looks right</button></form>
+<details${notice === "note-missing" || notice === "note-too-long" ? " open" : ""}>
+<summary>Fix this</summary>
+<form method="post">
+<label for="note">What should change? (up to ${NOTE_MAX} characters)</label>
+<textarea id="note" name="note" maxlength="${NOTE_MAX}" required></textarea>
+<button name="answer" value="fix-this">Send Fix this</button>
+</form>
+</details>`;
+  const refusal = notice && notice !== "answered" && notice !== "replay" ? `<p class="notice">${NOTICES[notice]}</p>` : "";
+  // The first answer stands. The buttons stay, so a second press can happen, and it changes nothing.
   const answer = kept
     ? `<section class="answer"><h2>Your answer</h2>
 <p>You answered <strong>${escape(ANSWER_WORDS[kept.answer] ?? kept.answer)}</strong> on ${escape(answeredAt.format(new Date(kept.answered_at)))}. It changes nothing on its own: ${owner} sees it and decides what happens next.</p>
+<p class="muted">Your first answer stands. Pressing again is recorded but changes nothing.</p>
+${buttons}
 </section>`
     : `<section class="answer"><h2>Does this list look right?</h2>
-${notice && notice !== "answered" && notice !== "replay" ? `<p class="notice">${NOTICES[notice]}</p>` : ""}
+${refusal}
 <p>Your answer goes to ${owner}. It changes nothing on its own.</p>
-<form method="post"><button class="yes" name="answer" value="looks-right">Looks right</button></form>
-<form method="post">
-<label for="note">What needs fixing? (optional, up to ${NOTE_MAX} characters)</label>
-<textarea id="note" name="note" maxlength="${NOTE_MAX}"></textarea>
-<button name="answer" value="fix-this">Fix this</button>
-</form>
+${buttons}
 </section>`;
   const top = notice ? `<p class="notice">${NOTICES[notice]}</p>` : "";
+  // A test delivery says so first: someone is trying out the page, not sending a real list.
+  const testBanner = d.test ? `<p class="notice"><strong>Test delivery.</strong> ${owner} is trying out this page; it isn't a real list for you.</p>` : "";
   return page(200, "Bakersfield-At-Night listings", `<h1>Bakersfield-At-Night listings</h1>
-<p class="muted">Delivery #${escape(d.delivery_id)} · ${escape(made.format(new Date(d.created_at)))}</p>
+<p class="muted">${d.test ? "Test delivery" : "Delivery"} #${escape(d.delivery_id)} · ${escape(made.format(new Date(d.created_at)))}</p>
+${testBanner}
 ${top}
 ${disclosure}
 ${standing}

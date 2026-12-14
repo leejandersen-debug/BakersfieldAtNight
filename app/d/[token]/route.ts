@@ -22,8 +22,9 @@ import { isOwnerVisit, OWNER_VISIT_COOKIE, readForm } from "@/lib/status-auth";
 // delivery and nothing else. A link that doesn't match exactly gets the same "not found".
 // It's a route handler, not a page, so it leaves out the site's layout and analytics.
 //
-// GET shows the page and logs one fact: opened (anyone else), a preview (a link previewer that
-// names itself), or nothing (Lee's own browser, or a browser prefetching).
+// GET shows the page and logs one fact, decided before the line is written: Lee's own view (the
+// signed-in browser), a preview (a link previewer that names itself), or opened (anyone else).
+// A browser prefetching logs nothing.
 // POST is the two answer buttons: a door from outside. Only from this page itself, a small form,
 // one answer per delivery (a later press is a replay), and it changes nothing but one answer row
 // and one log line. A Fix this note stays in the database for Lee's status page: it never goes
@@ -61,8 +62,10 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   }
   if (!delivery) return notFoundPage();
 
-  if (!isOwnerVisit(request.cookies.get(OWNER_VISIT_COOKIE)?.value) && !isPrefetch(request)) {
-    const kind = isPreviewer(request.headers.get("user-agent")) ? "preview" : "opened";
+  if (!isPrefetch(request)) {
+    const kind = isOwnerVisit(request.cookies.get(OWNER_VISIT_COOKIE)?.value)
+      ? "owner"
+      : isPreviewer(request.headers.get("user-agent")) ? "preview" : "opened";
     try {
       await recordVisit(token, kind);
     } catch (err) {
@@ -108,16 +111,16 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     return unavailableDeliveryPage();
   }
   if (result.result === "not-found") return notFoundPage();
-  if (result.result === "refused") return refuse(result.why === "note-too-long" ? "note-too-long" : "not-accepted");
+  if (result.result === "refused") {
+    return refuse(result.why === "note-too-long" ? "note-too-long" : result.why === "note-missing" ? "note-missing" : "not-accepted");
+  }
 
   if (result.result === "answered") {
     // A message to Lee in #approvals: which delivery and which button. Never the note, never the link.
     const words = ANSWER_WORDS[result.answer];
-    const tail = result.answer === "fix-this"
-      ? (note ? " A note is waiting on your status page." : " No note was left.")
-      : "";
+    const tail = result.answer === "fix-this" ? " A note is waiting in your Fix this queue." : "";
     await postToDiscord(
-      `**Delivery #${result.delivery_id} was answered: ${words}.**${tail} It changes nothing on its own.${PRACTICE_RUN ? " (Practice run.)" : ""}`,
+      `**${delivery.test ? "TEST delivery" : "Delivery"} #${result.delivery_id} was answered: ${words}.**${tail} It changes nothing on its own.${PRACTICE_RUN ? " (Practice run.)" : ""}`,
       { onFailure: (f) => log.warn("delivery_answer_not_announced", { delivery: result.delivery_id, reason: f.reason }) },
     );
   }

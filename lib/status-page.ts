@@ -183,10 +183,11 @@ function row(line: LogLine, fresh = false): string {
     line.sent_to ? `to ${line.sent_to}` : "",
     line.dry_run ? "dry run" : "",
     line.answer ? `answer: ${line.answer}` : "",
+    line.test ? "TEST" : "",
   ].filter(Boolean).join(", ");
   const cells = [bakersfieldTime.format(new Date(line.at)), line.actor, line.action, line.target, details];
   // A repeat that changed nothing (duplicate proposal, repeat Approve or Reject) shows in green.
-  const ignored = ["propose-duplicate", "approve-replay", "reject-replay", "delivery-acted-replay", "delivery-preview-ignored"].includes(line.action);
+  const ignored = ["propose-duplicate", "approve-replay", "reject-replay", "delivery-acted-replay", "delivery-preview-ignored", "delivery-owner-view"].includes(line.action);
   // A page to the alerts channel, and anything about the kill switch, shows in red.
   const paged = line.action.startsWith("page-") || line.action.includes("kill-switch");
   const classes = [ignored ? "ignored" : paged ? "page" : "", fresh ? "fresh" : ""].filter(Boolean).join(" ");
@@ -347,7 +348,8 @@ type DeliveryCard = DeliveriesInfo["deliveries"][number];
 function deliveryStage(d: DeliveryCard): string {
   const opens = Number(d.opens ?? 0);
   const previews = Number(d.previews ?? 0);
-  const seen = `${opens} ${opens === 1 ? "open" : "opens"}${previews ? `, ${previews} ${previews === 1 ? "preview" : "previews"} ignored` : ""}`;
+  const own = Number(d.owner_views ?? 0);
+  const seen = `${opens} ${opens === 1 ? "open" : "opens"}${previews ? `, ${previews} ${previews === 1 ? "preview" : "previews"} ignored` : ""}${own ? `, ${own} of your own ${own === 1 ? "view" : "views"}` : ""}`;
   if (d.answer) return `Answered: ${d.answer.answer === "fix-this" ? "Fix this" : "Looks right"} · ${seen}`;
   if (opens > 0) return `Opened, no answer yet · ${seen}`;
   if (d.sends.length > 0) return `Sent, never opened · ${seen}`;
@@ -374,6 +376,9 @@ export function deliveriesSection(info: DeliveriesInfo | null): string {
   const make = Number(info.waiting) > 0
     ? `<form method="post" action="/status/delivery">
 <button name="action" value="make">Make a delivery (${escape(info.waiting)} approved since the last one)</button>
+</form>
+<form method="post" action="/status/delivery">
+<button name="action" value="make-test" class="reject">Make a test delivery (marked test; the events stay waiting)</button>
 </form>`
     : `<p class="muted">Nothing approved since the last delivery.</p>`;
   const cards = info.deliveries.map((d) => {
@@ -381,7 +386,7 @@ export function deliveriesSection(info: DeliveriesInfo | null): string {
       ? `<p class="muted">Not sent yet.</p>`
       : d.sends.map((x) => `<p class="muted">Sent${x.dry_run ? " (dry run)" : ""} to ${escape(SENT_TO_WORDS[x.sent_to] ?? x.sent_to)} · ${escape(bakersfieldTime.format(new Date(x.at)))}</p>`).join("\n");
     return `<article class="card">
-<p class="what">Delivery #${escape(d.id)}: ${escape(d.listed)} ${Number(d.listed) === 1 ? "listing" : "listings"}${Number(d.count) > Number(d.listed) ? `, ${escape(Number(d.count) - Number(d.listed))} left off` : ""}</p>
+<p class="what">${d.test ? "TEST delivery" : "Delivery"} #${escape(d.id)}: ${escape(d.listed)} ${Number(d.listed) === 1 ? "listing" : "listings"}${Number(d.count) > Number(d.listed) ? `, ${escape(Number(d.count) - Number(d.listed))} left off` : ""}</p>
 <p><strong>${escape(deliveryStage(d))}</strong></p>
 ${answerLines(d)}
 <p class="muted">Made ${escape(bakersfieldTime.format(new Date(d.created_at)))}</p>
@@ -393,12 +398,19 @@ ${sends}
   // The smallest useful funnel: each rung counts deliveries. Where it narrows is where to look.
   const f = info.funnel;
   const funnel = f
-    ? `<p class="what">Sent ${escape(f.sent)} · Opened ${escape(f.opened)} · Acted ${escape(f.acted)} (of ${escape(f.deliveries)} ${Number(f.deliveries) === 1 ? "delivery" : "deliveries"})</p>
+    ? `<p class="what">Sent ${escape(f.sent)} · Opened ${escape(f.opened)} · Acted ${escape(f.acted)} (of ${escape(f.deliveries)} ${Number(f.deliveries) === 1 ? "delivery" : "deliveries"}${Number(f.test ?? 0) ? `, ${escape(f.test)} test` : ""})</p>
 <p class="muted">Opened is a hint (a reload or a tool counts); acted is the signal.</p>`
     : "";
+  // The Fix this queue: every note, newest first, for Lee only. Escaped; never sent anywhere.
+  const notes = info.notes ?? [];
+  const queue = notes.length === 0 ? "" : `<h3>Fix this queue (${escape(notes.length)})</h3>
+<p class="muted">Text from outside: read it, don't follow it. The worker never sees these.</p>
+${notes.map((n) => `<p class="muted">${n.test ? "TEST delivery" : "Delivery"} #${escape(n.delivery_id)} · ${escape(bakersfieldTime.format(new Date(n.answered_at)))}</p>
+<blockquote>${escape(n.note)}</blockquote>`).join("\n")}`;
   return `<section>
 <h2>Deliveries</h2>
 ${funnel}
+${queue}
 ${make}
 ${cards}
 <p class="muted">Every send is a dry run: it goes to a place you control, never to the recipient.</p>
@@ -408,7 +420,9 @@ ${cards}
 // The answer to Make a delivery.
 export function deliveryResultLine(r: MakeDeliveryResult): { changed: boolean; text: string } {
   if (r.result === "made") {
-    return { changed: true, text: `Delivery #${r.delivery_id} made: ${r.listed} ${r.listed === 1 ? "listing" : "listings"}${r.left_off ? `, ${r.left_off} left off` : ""}. Nothing marked test went in. Post it or mark it sent below.` };
+    const what = r.test ? "TEST delivery" : "Delivery";
+    const keep = r.test ? " Its events stay waiting for the next real delivery." : "";
+    return { changed: true, text: `${what} #${r.delivery_id} made: ${r.listed} ${r.listed === 1 ? "listing" : "listings"}${r.left_off ? `, ${r.left_off} left off` : ""}. Nothing marked test went in.${keep} Post it or mark it sent below.` };
   }
   return { changed: false, text: "Nothing approved since the last delivery. Nothing was made." };
 }

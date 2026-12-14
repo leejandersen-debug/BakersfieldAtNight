@@ -21,12 +21,12 @@ export async function POST(request: NextRequest) {
 
   const form = await readForm(request);
   const actions = form?.getAll("action") ?? [];
-  if (actions.length !== 1 || !["make", "post", "mark"].includes(actions[0])) return badRequestPage();
-  const action = actions[0] as "make" | "post" | "mark";
+  if (actions.length !== 1 || !["make", "make-test", "post", "mark"].includes(actions[0])) return badRequestPage();
+  const action = actions[0] as "make" | "make-test" | "post" | "mark";
 
   try {
-    if (action === "make") {
-      const r = await makeDelivery();
+    if (action === "make" || action === "make-test") {
+      const r = await makeDelivery(action === "make-test");
       log.info("status_delivery_made", { result: r.result, ...(r.result === "made" ? { delivery: r.delivery_id, count: r.count } : {}) });
       const { changed, text } = deliveryResultLine(r);
       return resultPage(text, changed, "");
@@ -53,7 +53,7 @@ export async function POST(request: NextRequest) {
     const link = `${proto}://${host}/d/${d.token}`;
     let status: number | null = null;
     const posted = await postToDiscord(
-      `**Bakersfield-At-Night: listings for ${RECIPIENT_NAME}** (delivery #${deliveryId}, ${d.listed} ${Number(d.listed) === 1 ? "listing" : "listings"}${PRACTICE_RUN ? ", practice run" : ""})\nPrepared by an AI worker and reviewed by ${OWNER_NAME} before it reached you.\n${link}`,
+      `**Bakersfield-At-Night: listings for ${RECIPIENT_NAME}** (${d.test ? "TEST delivery" : "delivery"} #${deliveryId}, ${d.listed} ${Number(d.listed) === 1 ? "listing" : "listings"}${PRACTICE_RUN ? ", practice run" : ""})\nPrepared by an AI worker and reviewed by ${OWNER_NAME} before it reached you.\n${link}`,
       {
         envVar: "DELIVERY_WEBHOOK_URL",
         onFailure: (f) => {
