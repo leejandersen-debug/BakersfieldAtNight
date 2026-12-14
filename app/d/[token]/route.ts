@@ -16,7 +16,7 @@ import {
   unavailableDeliveryPage,
 } from "@/lib/delivery";
 import { PRACTICE_RUN } from "@/lib/handoff";
-import { fromThisSite, isOwnerVisit, OWNER_VISIT_COOKIE, readForm } from "@/lib/status-auth";
+import { isOwnerVisit, OWNER_VISIT_COOKIE, readForm } from "@/lib/status-auth";
 
 // The recipient's page: /d/<token>. The link is the pass, so there is no sign-in. It opens one
 // delivery and nothing else. A link that doesn't match exactly gets the same "not found".
@@ -30,6 +30,20 @@ import { fromThisSite, isOwnerVisit, OWNER_VISIT_COOKIE, readForm } from "@/lib/
 // in a log, in Discord or to the worker.
 
 const MAX_ANSWER_FORM_BYTES = 8192; // a 500-character note, percent-encoded, fits
+
+// True only for a post from this page itself. The page's Referrer-Policy is no-referrer (so the
+// token never leaks), and under that policy browsers send "Origin: null" on a form post. So a null
+// Origin is accepted only when the browser itself says the post came from this same site
+// (Sec-Fetch-Site, which no web page can set). Any other site, or a missing Origin, is refused.
+function fromThisPage(request: NextRequest): boolean {
+  const site = request.headers.get("sec-fetch-site");
+  const origin = request.headers.get("origin");
+  const host = request.headers.get("host");
+  const proto = request.headers.get("x-forwarded-proto")?.split(",")[0].trim() || "http";
+  if (!host || origin === null) return false;
+  if (origin === `${proto}://${host}`) return site === null || site === "same-origin";
+  return origin === "null" && site === "same-origin";
+}
 
 const isPrefetch = (request: NextRequest) =>
   /prefetch|prerender/i.test(`${request.headers.get("sec-purpose") ?? ""} ${request.headers.get("purpose") ?? ""}`);
@@ -77,7 +91,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     const res = deliveryPage(delivery, notice);
     return new Response(res.body, { status: 400, headers: res.headers });
   };
-  if (!fromThisSite(request)) return refuse("not-accepted");
+  if (!fromThisPage(request)) return refuse("not-accepted");
   const form = await readForm(request, MAX_ANSWER_FORM_BYTES);
   const answers = form?.getAll("answer") ?? [];
   const notes = form?.getAll("note") ?? [];

@@ -232,6 +232,12 @@ ${items.map((i) => `<li><div class="name">${escape(i.name)}</div>
   const standing = `<div class="standing">
 <p>${leftOff}This list is finished: you don't have to do anything with it. Other events may still be waiting for ${owner} to check, so it may not be everything.</p>
 </div>`;
+  const NOTICES: Record<Notice, string> = {
+    answered: `Thank you: your answer is in, and ${owner} will see it.`,
+    replay: `You had already answered this list, so nothing changed.`,
+    "note-too-long": `Nothing was saved: the note is longer than ${NOTE_MAX} characters.`,
+    "not-accepted": `Nothing was saved: that answer wasn't accepted. Try the buttons on this page again.`,
+  };
   // The two answer buttons, or the answer already given. They post back to this same link.
   const kept = d.answer ?? null;
   const answer = kept
@@ -239,6 +245,7 @@ ${items.map((i) => `<li><div class="name">${escape(i.name)}</div>
 <p>You answered <strong>${escape(ANSWER_WORDS[kept.answer] ?? kept.answer)}</strong> on ${escape(answeredAt.format(new Date(kept.answered_at)))}. It changes nothing on its own: ${owner} sees it and decides what happens next.</p>
 </section>`
     : `<section class="answer"><h2>Does this list look right?</h2>
+${notice && notice !== "answered" && notice !== "replay" ? `<p class="notice">${NOTICES[notice]}</p>` : ""}
 <p>Your answer goes to ${owner}. It changes nothing on its own.</p>
 <form method="post"><button class="yes" name="answer" value="looks-right">Looks right</button></form>
 <form method="post">
@@ -247,12 +254,6 @@ ${items.map((i) => `<li><div class="name">${escape(i.name)}</div>
 <button name="answer" value="fix-this">Fix this</button>
 </form>
 </section>`;
-  const NOTICES: Record<Notice, string> = {
-    answered: `Thank you: your answer is in, and ${owner} will see it.`,
-    replay: `You had already answered this list, so nothing changed.`,
-    "note-too-long": `Nothing was saved: the note is longer than ${NOTE_MAX} characters.`,
-    "not-accepted": `Nothing was saved: that answer wasn't accepted. Try the buttons on this page again.`,
-  };
   const top = notice ? `<p class="notice">${NOTICES[notice]}</p>` : "";
   return page(200, "Bakersfield-At-Night listings", `<h1>Bakersfield-At-Night listings</h1>
 <p class="muted">Delivery #${escape(d.delivery_id)} · ${escape(made.format(new Date(d.created_at)))}</p>
