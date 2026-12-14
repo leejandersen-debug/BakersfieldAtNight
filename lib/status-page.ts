@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { RECIPIENT_NAME } from "@/lib/handoff";
 import type { Approval, DecisionResult, DeliveriesInfo, KillSwitch, KillSwitchResult, LogLine, MakeDeliveryResult } from "@/lib/status-log";
 
 // The status page's HTML. No analytics or shared header. One script only: LIVE_SCRIPT below, on the
@@ -27,6 +28,7 @@ form { display: grid; gap: .5rem; max-width: 24rem; }
 input, button { width: 100%; padding: .6rem; border: 1px solid var(--line); border-radius: 6px; font: inherit; }
 input { background: var(--box); color: var(--text); }
 button { background: var(--green); color: var(--bg); font-weight: 600; cursor: pointer; }
+.test-make { margin: 1rem 0; padding: .5rem 1rem; border: 1px dashed var(--line); border-radius: 8px; }
 .card { margin: 0 0 1rem; padding: 1rem; border: 1px solid var(--line); border-radius: 8px; background: var(--box); }
 .card p { margin: 0 0 .35rem; }
 .card .what { font-size: 1.15rem; font-weight: 600; }
@@ -373,14 +375,23 @@ export function deliveriesSection(info: DeliveriesInfo | null): string {
   if (info === null) {
     return `<section><h2>Deliveries</h2><p class="muted">Deliveries can&#39;t be read right now.</p></section>`;
   }
-  const make = Number(info.waiting) > 0
+  // Two kinds, kept apart so they can't be mistaken: the real one (for Maria, uses events up) and
+  // the test one (every approved event not marked test, marked test, uses nothing up).
+  const testable = Number(info.testable ?? info.waiting);
+  const real = Number(info.waiting) > 0
     ? `<form method="post" action="/status/delivery">
-<button name="action" value="make">Make a delivery (${escape(info.waiting)} approved since the last one)</button>
-</form>
-<form method="post" action="/status/delivery">
-<button name="action" value="make-test" class="reject">Make a test delivery (marked test; the events stay waiting)</button>
+<button name="action" value="make">Make a delivery for ${escape(RECIPIENT_NAME)} (${escape(info.waiting)} approved since the last one)</button>
 </form>`
-    : `<p class="muted">Nothing approved since the last delivery.</p>`;
+    : `<p class="muted">Nothing approved since the last delivery for ${escape(RECIPIENT_NAME)}.</p>`;
+  const test = testable > 0
+    ? `<div class="test-make">
+<p class="muted">For trying the page out (a test, a demo): shows all ${escape(testable)} approved ${testable === 1 ? "event" : "events"}, is marked TEST everywhere, and uses nothing up.</p>
+<form method="post" action="/status/delivery">
+<button name="action" value="make-test" class="reject">Make a TEST delivery</button>
+</form>
+</div>`
+    : "";
+  const make = real + "\n" + test;
   const cards = info.deliveries.map((d) => {
     const sends = d.sends.length === 0
       ? `<p class="muted">Not sent yet.</p>`
@@ -421,7 +432,7 @@ ${cards}
 export function deliveryResultLine(r: MakeDeliveryResult): { changed: boolean; text: string } {
   if (r.result === "made") {
     const what = r.test ? "TEST delivery" : "Delivery";
-    const keep = r.test ? " Its events stay waiting for the next real delivery." : "";
+    const keep = r.test ? " Nothing was used up: the events still wait for the next real delivery if they haven't had one." : "";
     return { changed: true, text: `${what} #${r.delivery_id} made: ${r.listed} ${r.listed === 1 ? "listing" : "listings"}${r.left_off ? `, ${r.left_off} left off` : ""}. Nothing marked test went in.${keep} Post it or mark it sent below.` };
   }
   return { changed: false, text: "Nothing approved since the last delivery. Nothing was made." };

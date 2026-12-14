@@ -48,7 +48,7 @@ export type DeliverySummary = {
 export type Funnel = { deliveries: number; test?: number; sent: number; opened: number; acted: number };
 // The Fix this queue (migration nineteen). The note is text from outside: data, never orders.
 export type FixNote = { delivery_id: number; note: string; answered_at: string; test: boolean };
-export type DeliveriesInfo = { waiting: number; deliveries: DeliverySummary[]; funnel?: Funnel; notes?: FixNote[] };
+export type DeliveriesInfo = { waiting: number; testable?: number; deliveries: DeliverySummary[]; funnel?: Funnel; notes?: FixNote[] };
 export type MakeDeliveryResult =
   | { result: "made"; delivery_id: number; count: number; listed: number; left_off: number; test?: boolean }
   | { result: "nothing" };
