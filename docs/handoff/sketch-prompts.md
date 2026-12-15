@@ -21,7 +21,7 @@ Lee asked Claude Code to draw the sketch as an SVG, then approved this brief wit
 > - **Must not show:** the worker touching the website, flyers going to Maria, Maria's answer changing the list, or anything that looks like an official city service.
 > - **Label in the corner:** "AI-made sketch (Claude), checked by Lee, Dec 2026. Practice run: Maria isn't in the channel yet."
 > - **Size and look:** about 900×420, plain colors, large readable text, no fonts that need downloading.
-> - **Where it lives:** `docs/` in the repo, next to the handoff note once that exists.
+> - **Where it lives:** `docs/` in the repo, next to the handoff note once that exists (Day 3).
 
 **Draft 1** followed the brief. Checked against the job: one fact was off (step 4, "Get a link", read as if the delivery were automatic; Lee makes it and posts it) and step 2's bold line touched its box's edge.
 
@@ -33,13 +33,15 @@ Lee asked Claude Code to draw the sketch as an SVG, then approved this brief wit
 
 ## Follow-up 2 (approved by Lee: "yes to both")
 
-> Make it portrait, about 420 pixels wide: the five steps stacked top to bottom with arrows down, the "answer goes back to Lee" arrow up the side, and "you publish" at the bottom. Text at least 15 pixels. "Flags it" → "sets it aside for Lee" and "read-only page" → "a page you can read but not change". Keep everything else the same.
+> Make it portrait, about 420 pixels wide: the five steps stacked top to bottom with arrows down, the 'answer goes back to Lee' arrow up the side, and 'you publish' at the bottom. Text at least 15 pixels. Optionally 'flags it' → 'sets it aside for Lee' and 'read-only page' → 'a page you can read but not change'. Keep everything else the same.
 
 **Draft 3.** Lee checked it: accurate. Then, checked against the reference build's three misses, two things were unsaid: that Maria answers once for the whole list (not once per event), and what Fix this does.
 
 ## Follow-up 3 (approved by Lee: "Go ahead, make draft 4")
 
-> Step 5: "Answer once for the whole list: Looks right, or Fix this with a short note saying what's wrong." The note under it: "Your answer goes to Lee, who reads every Fix this note. It changes nothing on its own." Keep everything else the same.
+> - Step 5: "Answer once for the whole list: Looks right, or Fix this with a short note saying what's wrong."
+> - The note under step 5: "Your answer goes to Lee, who reads every Fix this note. It changes nothing on its own."
+> - Keep everything else the same.
 
 **Draft 4** is the sketch here. Lee read it through once more and checked it: accurate. Each fact against the running job:
 
