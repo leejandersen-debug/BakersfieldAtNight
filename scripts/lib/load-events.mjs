@@ -22,7 +22,7 @@ const MAX_BYTES = 1_000_000;
 const TEXT = { name: [200, true], listing_text: [5000, true], venue: [200, false], audience: [200, false] };
 const FIELDS = [...Object.keys(TEXT), "event_date", "start_time"];
 
-class Refused extends Error {}
+export class Refused extends Error {}
 const refuse = (why) => { throw new Refused(why); };
 
 function isDate(v) {
@@ -74,7 +74,7 @@ function readEvents(file) {
   return checkEvents(parsed);
 }
 
-function databaseAddress(branch, endpoint) {
+export function databaseAddress(branch, endpoint) {
   let address;
   if (branch === "dev") {
     if (process.env.NEON_BRANCH !== "dev") refuse("NEON_BRANCH must be dev");

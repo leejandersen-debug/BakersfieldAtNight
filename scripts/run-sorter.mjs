@@ -101,7 +101,7 @@ const args = [
   "--permission-mode", "dontAsk",
   "--add-dir", REPORTS,
   "--allowedTools",
-  "mcp__bakersfield__read_unsorted", "mcp__bakersfield__propose", "mcp__bakersfield__request_review",
+  "mcp__bakersfield__read_unsorted", "mcp__bakersfield__read_flyer", "mcp__bakersfield__propose", "mcp__bakersfield__request_review",
   "Read(./worker/RULES.md)", "Read(./worker/TASK.md)",
   // File-writing permissions are checked under the name Edit, which covers Write too.
   `Edit(${reportsRule})`, `Read(${reportsRule})`,

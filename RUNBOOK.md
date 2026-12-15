@@ -21,8 +21,9 @@ Maria, who receives them.
   is at https://bakersfield-at-night.vercel.app; the door the worker
   uses is a separate project at https://bakersfield-door.vercel.app/mcp.
   The database is on Neon. The worker reaches the data only through
-  the door, which can read unsorted events, propose, and ask for
-  review. It has no ability to approve, apply, or delete.
+  the door, which can read unsorted events and their flyers
+  (pictures stored beside them), propose, and ask for review. It has
+  no ability to approve, apply, or delete.
 - Not a backup: the local scheduled task "BANA-Sorter" on Lee's Mac
   is switched off. It works on the test copy of the database, not
   the live one, so turning it on does nothing for the live job.
