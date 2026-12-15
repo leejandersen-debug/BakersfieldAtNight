@@ -1,0 +1,75 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 1156" width="420" height="1156" role="img" aria-labelledby="t d">
+  <title id="t">How your weekly list reaches you</title>
+  <desc id="d">Five steps, top to bottom: Lee loads the week's list; the AI worker suggests a place for each event or sets it aside for Lee, and can't approve, publish or change anything; Lee checks every suggestion; Lee posts you a link to a page you can read but not change, with the approved list; you answer once for the whole list, Looks right or Fix this with a short note saying what's wrong; your answer goes to Lee, who reads every Fix this note, and it changes nothing on its own. Then you publish on the website yourself. AI-made sketch, checked by Lee.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#555"/>
+    </marker>
+  </defs>
+  <style>
+    text { font-family: -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; fill: #1d1d1f; }
+    .title { font-size: 23px; font-weight: 700; }
+    .sub { font-size: 15px; fill: #555; }
+    .tag { font-size: 13px; font-weight: 700; letter-spacing: .06em; }
+    .head { font-size: 18px; font-weight: 700; }
+    .body { font-size: 15px; }
+    .strong { font-size: 15px; font-weight: 700; }
+    .note { font-size: 15px; fill: #333; }
+    .foot { font-size: 13px; fill: #555; }
+    .lee { fill: #e8f0fb; stroke: #3a6db5; }
+    .ai { fill: #fff4e0; stroke: #c98a12; }
+    .you { fill: #e7f5ea; stroke: #2f8a4a; }
+    .box { stroke-width: 2; }
+    .flow { stroke: #555; stroke-width: 2; fill: none; }
+  </style>
+  <rect width="420" height="1156" fill="#ffffff"/>
+  <text class="title" x="20" y="40">How your weekly list reaches you</text>
+  <text class="sub" x="20" y="66">Bakersfield-At-Night, a made-up site.</text>
+  <text class="sub" x="20" y="86">Blue: Lee. Orange: the AI worker. Green: you.</text>
+  <rect class="box lee" x="20" y="104" width="330" height="130" rx="10"/>
+  <text class="tag" x="36" y="128" fill="#3a6db5">1 · LEE</text>
+  <text class="head" x="36" y="154">Loads the week's list</text>
+  <text class="body" x="36" y="180">Every Sunday: made-up practice</text>
+  <text class="body" x="36" y="200">events, plus any flyers that come</text>
+  <text class="body" x="36" y="220">with them.</text>
+  <line class="flow" x1="185" y1="236" x2="185" y2="258" marker-end="url(#arrow)"/>
+  <rect class="box ai" x="20" y="262" width="330" height="178" rx="10"/>
+  <text class="tag" x="36" y="286" fill="#a06d0a">2 · AI WORKER</text>
+  <text class="head" x="36" y="312">Suggests</text>
+  <text class="body" x="36" y="338">Reads each event and its flyer, then</text>
+  <text class="body" x="36" y="358">suggests where it goes, or sets it</text>
+  <text class="body" x="36" y="378">aside for Lee.</text>
+  <text class="strong" x="36" y="406">Can't approve, publish</text>
+  <text class="strong" x="36" y="426">or change anything.</text>
+  <line class="flow" x1="185" y1="442" x2="185" y2="464" marker-end="url(#arrow)"/>
+  <rect class="box lee" x="20" y="468" width="330" height="110" rx="10"/>
+  <text class="tag" x="36" y="492" fill="#3a6db5">3 · LEE</text>
+  <text class="head" x="36" y="518">Checks every suggestion</text>
+  <text class="body" x="36" y="544">Only what Lee approves</text>
+  <text class="body" x="36" y="564">goes on to you.</text>
+  <line class="flow" x1="185" y1="580" x2="185" y2="602" marker-end="url(#arrow)"/>
+  <rect class="box you" x="20" y="606" width="330" height="130" rx="10"/>
+  <text class="tag" x="36" y="630" fill="#2f8a4a">4 · YOU</text>
+  <text class="head" x="36" y="656">Get a link from Lee</text>
+  <text class="body" x="36" y="682">Lee posts it in #maria-delivery:</text>
+  <text class="body" x="36" y="702">a page you can read but not change,</text>
+  <text class="body" x="36" y="722">with the approved list.</text>
+  <line class="flow" x1="185" y1="738" x2="185" y2="760" marker-end="url(#arrow)"/>
+  <rect class="box you" x="20" y="764" width="330" height="130" rx="10"/>
+  <text class="tag" x="36" y="788" fill="#2f8a4a">5 · YOU</text>
+  <text class="head" x="36" y="814">Answer</text>
+  <text class="body" x="36" y="840">Answer once for the whole list:</text>
+  <text class="body" x="36" y="860">Looks right, or Fix this with a</text>
+  <text class="body" x="36" y="880">short note saying what's wrong.</text>
+  <path class="flow" d="M351,829 L388,829 L388,523 L354,523" stroke-dasharray="6 4" marker-end="url(#arrow)"/>
+  <text class="note" x="36" y="920">Your answer goes to Lee, who reads</text>
+  <text class="note" x="36" y="940">every Fix this note. It changes</text>
+  <text class="note" x="36" y="960">nothing on its own.</text>
+  <rect x="20" y="982" width="330" height="66" rx="8" fill="#ffffff" stroke="#2f8a4a" stroke-width="2"/>
+  <text class="head" x="36" y="1010">Then you publish on the</text>
+  <text class="head" x="36" y="1032">website yourself.</text>
+  <text class="foot" x="20" y="1082">AI-made sketch: drawn by Claude (as code)</text>
+  <text class="foot" x="20" y="1100">from Lee's brief, checked by Lee, Dec 2026.</text>
+  <text class="foot" x="20" y="1118">Practice run: the events are made up, and</text>
+  <text class="foot" x="20" y="1136">Maria isn't in the channel yet.</text>
+</svg>
