@@ -185,6 +185,7 @@ function row(line: LogLine, fresh = false): string {
     line.sent_to ? `to ${line.sent_to}` : "",
     line.dry_run ? "dry run" : "",
     line.answer ? `answer: ${line.answer}` : "",
+    line.file_type ? `file: ${line.file_type}` : "",
     line.test ? "TEST" : "",
   ].filter(Boolean).join(", ");
   const cells = [bakersfieldTime.format(new Date(line.at)), line.actor, line.action, line.target, details];

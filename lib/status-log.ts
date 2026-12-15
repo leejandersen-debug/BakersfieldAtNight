@@ -24,6 +24,7 @@ export type LogLine = {
   dry_run?: boolean | null;
   answer?: string | null; // missing until migration eighteen has run
   test?: boolean | null; // missing until migration nineteen has run
+  file_type?: string | null; // a flyer read's picture type; missing until migration twenty-two has run
 };
 
 // Deliveries, for the status page only (the token is the recipient's link: behind the status key).
