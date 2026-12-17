@@ -372,9 +372,14 @@ function answerLines(d: DeliveryCard): string {
 ${note}`;
 }
 
+// Maria's handoff note, one click away when it's time to hand it over. It lives in the public
+// repo beside the how-it-works sketch, so GitHub shows the picture inside it.
+const HANDOFF_NOTE_URL = "https://github.com/leejandersen-debug/BakersfieldAtNight/blob/main/docs/handoff/note-for-maria.md";
+const handoffNoteLine = `<p><a href="${HANDOFF_NOTE_URL}" rel="noreferrer">${escape(RECIPIENT_NAME)}&#39;s handoff note</a> (what she gets, what it never does, how to stop it, who to call)</p>`;
+
 export function deliveriesSection(info: DeliveriesInfo | null): string {
   if (info === null) {
-    return `<section><h2>Deliveries</h2><p class="muted">Deliveries can&#39;t be read right now.</p></section>`;
+    return `<section><h2>Deliveries</h2>${handoffNoteLine}<p class="muted">Deliveries can&#39;t be read right now.</p></section>`;
   }
   // Two kinds, kept apart so they can't be mistaken: the real one (for Maria, uses events up) and
   // the test one (every approved event not marked test, marked test, uses nothing up).
@@ -421,6 +426,7 @@ ${notes.map((n) => `<p class="muted">${n.test ? "TEST delivery" : "Delivery"} #$
 <blockquote>${escape(n.note)}</blockquote>`).join("\n")}`;
   return `<section>
 <h2>Deliveries</h2>
+${handoffNoteLine}
 ${funnel}
 ${queue}
 ${make}
