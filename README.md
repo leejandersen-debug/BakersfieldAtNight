@@ -2,7 +2,7 @@
 
 An AI worker that sorts evening event listings for a local events site, and asks a person before anything happens. Every event in this repo is made up and marked `sample` or `test`. No real person's data, ever.
 
-The recipient's guide is [USER-GUIDE.md](USER-GUIDE.md). How to stop it, restart it, and read its alerts is [RUNBOOK.md](RUNBOOK.md).
+Why it's built this way, and what broke: [CASE-STUDY.md](CASE-STUDY.md). The recipient's guide is [USER-GUIDE.md](USER-GUIDE.md). How to stop it, restart it, and read its alerts is [RUNBOOK.md](RUNBOOK.md).
 
 ## What it is
 
@@ -47,6 +47,7 @@ All in `.env.development.local`, which git ignores; the live values are set on t
 
 ## More
 
+- [CASE-STUDY.md](CASE-STUDY.md): the problem, the architecture, the decisions, what broke, what I'd change.
 - [RUNBOOK.md](RUNBOOK.md): stop, restart, alerts, who to call.
 - [USER-GUIDE.md](USER-GUIDE.md): for the recipient.
 - [docs/handoff/](docs/handoff/): the handoff note and the how-it-works sketch.
