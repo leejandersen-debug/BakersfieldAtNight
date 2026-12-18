@@ -1,6 +1,8 @@
 # Bakersfield-At-Night event sorter
 
-An AI worker that sorts evening event listings for a local events site, and asks a person before anything happens. Every event in this repo is made up and marked `sample` or `test`. No real person's data, ever.
+An AI worker that suggests where each evening event goes on a local events site (highlight, regular listing or left off), for Maria, an events-editor persona I defined, on made-up sample events. It suggests; it never approves: every placement waits for my tap, and one switch stops it. By hand, 8 sample events took me 7 minutes 3 seconds (I timed it, standing in for her); the projection comes in my numbers note on Day 5. Case study, user guide and the code: links below.
+
+Every event in this repo is made up and marked `sample` or `test`. No real person's data, ever.
 
 Why it's built this way, and what broke: [CASE-STUDY.md](CASE-STUDY.md). The recipient's guide is [USER-GUIDE.md](USER-GUIDE.md). How to stop it, restart it, and read its alerts is [RUNBOOK.md](RUNBOOK.md).
 
