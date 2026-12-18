@@ -18,8 +18,11 @@ Maria, who receives them.
   It works three events per run unless a run is started with another
   number.
 - The app and the door: the app (status page, Approve and Reject)
-  is at https://bakersfield-at-night.vercel.app; the door the worker
-  uses is a separate project at https://bakersfield-door.vercel.app/mcp.
+  is the Vercel project `bakersfield-at-night`; the door the worker
+  uses is a separate project, `bakersfield-door` (its `/mcp` path).
+  Their live addresses aren't written here, because this repo is
+  public: they're on each project's page in Vercel, and every
+  review message in #approvals links the status page.
   The database is on Neon. The worker reaches the data only through
   the door, which can read unsorted events and their flyers
   (pictures stored beside them), propose, and ask for review. It has
@@ -30,8 +33,9 @@ Maria, who receives them.
 
 ## Where to look
 
-1. The app's log: what actually changed. Go to
-   https://bakersfield-at-night.vercel.app/status. A browser that
+1. The app's log: what actually changed. Go to the status page
+   (`/status` on the app; open it from any review message in
+   #approvals). A browser that
    isn't signed in sees "This browser is not signed in yet"; sign in
    there with the status key. It lives in the file `.bakersfield-status.env`
    on Lee's Mac, beside this repo (never inside it). On that Mac,
