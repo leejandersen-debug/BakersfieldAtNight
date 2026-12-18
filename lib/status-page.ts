@@ -375,7 +375,8 @@ ${note}`;
 // Maria's handoff note, one click away when it's time to hand it over. It lives in the public
 // repo beside the how-it-works sketch, so GitHub shows the picture inside it.
 const HANDOFF_NOTE_URL = "https://github.com/leejandersen-debug/BakersfieldAtNight/blob/main/docs/handoff/note-for-maria.md";
-const handoffNoteLine = `<p><a href="${HANDOFF_NOTE_URL}" rel="noreferrer">${escape(RECIPIENT_NAME)}&#39;s handoff note</a> (what she gets, what it never does, how to stop it, who to call)</p>`;
+const USER_GUIDE_URL = "https://github.com/leejandersen-debug/BakersfieldAtNight/blob/main/USER-GUIDE.md";
+const handoffNoteLine = `<p><a href="${HANDOFF_NOTE_URL}" rel="noreferrer">${escape(RECIPIENT_NAME)}&#39;s handoff note</a> (what she gets, what it never does, how to stop it, who to call) · <a href="${USER_GUIDE_URL}" rel="noreferrer">${escape(RECIPIENT_NAME)}&#39;s user guide</a> (the one she keeps: reading a list, the buttons, what happens next)</p>`;
 
 export function deliveriesSection(info: DeliveriesInfo | null): string {
   if (info === null) {
