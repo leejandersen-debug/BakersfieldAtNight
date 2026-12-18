@@ -21,7 +21,7 @@ Most events are posted months ahead and don't change much, so some weeks the lis
 You answer once for the whole list:
 
 - **Looks right** if everything is fine.
-- **Fix this** if something is off. Write a few words saying what should change. The note comes only to me, and I'll look at it and sort it out. Nothing changes on its own.
+- **Fix this** if something is off. Write a few words saying what should change. The note comes only to me, and I'll look at it, sort it out and get back to you within 3 days. Nothing changes on its own.
 
 Your first answer is the one that counts. Tapped the wrong one? Just tell me in #maria-delivery. A tap only sends me a message; it never changes the list.
 
@@ -49,6 +49,8 @@ I can see when you've opened the page and when you've answered, not what you loo
 ## Who to call
 
 Lee. Reply in #maria-delivery.
+
+More in the user guide.
 
 ---
 
