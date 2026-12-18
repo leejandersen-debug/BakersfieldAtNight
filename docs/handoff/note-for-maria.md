@@ -4,7 +4,7 @@ From Lee, for you, Maria
 
 **An AI prepares these lists. I review every one before it reaches you.**
 
-For now, the events are a made-up sample list while we try this out. The page says so too.
+For now this is a practice run: the events are a made-up sample list, and you haven't been added to #maria-delivery yet. Until you are, press Fix this on the page to reach me.
 
 ## What it does for you
 
@@ -43,6 +43,7 @@ I can see when you've opened the page and when you've answered, not what you loo
 
 - **One event or a few are wrong:** press Fix this and tell me what should change.
 - **Something seems seriously off** (an event that isn't real, a whole list sorted oddly, a link you weren't expecting): skip the buttons and tell me in #maria-delivery. I can stop the worker at any time with one switch, and it stays off until I turn it back on. When I stop it, I'll tell you it's paused, so you're not left wondering whether it broke.
+- **I'm not around?** Nothing new reaches you while I'm away: the worker can't send you anything without me. Your note waits for me, and a quiet week means paused, not lost.
 - **Not sure?** Tell me anyway. I'd rather hear about it.
 
 ## Who to call
@@ -51,4 +52,4 @@ Lee. Reply in #maria-delivery.
 
 ---
 
-*How it was made.* Lee gave Claude a short prompt: who the note is for (Maria, not an engineer; plain words, call her "you"), twelve facts about the job taken from the build, the four parts the note needs, and "say plainly that an AI prepares the lists and I review them." Then Lee checked every line against the build and changed ten things, including that only the first answer counts, that a Fix this note gets looked at rather than applied, what the page records, and telling Maria when it's paused.
+*How it was made.* Lee gave Claude a short prompt: who the note is for (Maria, not an engineer; plain words, call her "you"), twelve facts about the job taken from the build, the four parts the note needs, and "say plainly that an AI prepares the lists and I review them." Then Lee checked every line against the build and changed ten things, including that only the first answer counts, that a Fix this note gets looked at rather than applied, what the page records, and telling Maria when it's paused. A cold read as Maria added two more: what happens when Lee isn't around, and how to reach Lee before she's in the channel.
