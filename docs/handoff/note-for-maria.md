@@ -50,7 +50,7 @@ I can see when you've opened the page and when you've answered, not what you loo
 
 Lee. Reply in #maria-delivery.
 
-More in the user guide.
+More in the [user guide](../../USER-GUIDE.md).
 
 ---
 
