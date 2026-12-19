@@ -30,7 +30,7 @@ Every log line below is from the app's log (`activity_log`), Bakersfield time, o
 #305 | Dec 18 12:37:43 PM | worker   | read-unsorted  | events  | 0 rows
 ```
 
-**The first trigger, a task on my Mac, test copy only** (daily at 12:00, Dec 6 to Dec 12, then retired). It ran late every day, from 2 minutes to 2½ hours, because the Mac was asleep. Dec 7's scheduled run can't be told apart from that day's drills. From Dec 8 it read 0 events: the test copy had nothing left to sort. Read lines: Dec 6 12:07 PM, Dec 8 12:26, Dec 9 1:24, Dec 10 2:27, Dec 11 2:33, Dec 12 12:02.
+**The first trigger, a task on my Mac, test copy only** (daily at 12:00, Dec 6 to Dec 12, then retired). It ran late every day, from 2 minutes to 2½ hours, because the Mac was asleep. Dec 7's was most likely the 1:37 PM run: it was the first of the day and the only one before that afternoon's drills, but the log can't tell a scheduled start from one I clicked. From Dec 8 it read 0 events: the test copy had nothing left to sort. Read lines: Dec 6 12:07 PM, Dec 7 1:37 (most likely), Dec 8 12:26, Dec 9 1:24, Dec 10 2:27, Dec 11 2:33, Dec 12 12:02.
 
 ## 2. Dry-run deliveries, with the disclosure in place
 
