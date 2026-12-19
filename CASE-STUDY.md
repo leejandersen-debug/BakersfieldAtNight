@@ -8,7 +8,7 @@ Maria edits the listings for Bakersfield-At-Night, a site of evening events in t
 
 Standing in for her, I timed the chore by hand: 8 sample events took me 7 minutes 3 seconds, and I still highlighted a members-only event.
 
-That time is measured, and it's mine: one sitting, timed by me, not Maria, on made-up events that are cleaner than real ones, and only 8 of them. Her two to three hours a week are part of the made-up brief, not something I measured. What the sorter would save her is a projection, not worked out yet; when it is, it names its assumptions: I'm not Maria, my events are cleaner than hers, and 8 is a small sample. The goal wasn't to take Maria out of it. It was to do the sorting and leave the deciding with a person.
+That time is measured, and it's mine: one sitting, timed by me, not Maria, on made-up events that are cleaner than real ones, and only 8 of them. Her two to three hours a week are part of the made-up brief, not something I measured. What the sorter would save her is a projection: at most about 22 minutes a week, at up to 100 events, if she works at my pace (I'm not Maria), on events as tidy as mine (hers won't be), and if one batch of 8 each way is typical (it's a small sample). The times behind it are in the [numbers note](NUMBERS-NOTE.md). The goal wasn't to take Maria out of it. It was to do the sorting and leave the deciding with a person.
 
 ## 2. The architecture
 

@@ -1,8 +1,8 @@
 # Bakersfield-At-Night event sorter
 
-An AI worker that suggests where each evening event goes on a local events site (highlight, regular listing or left off), for Maria, an events-editor persona I defined, on made-up sample events. It suggests; it never approves: every placement waits for my tap, and one switch stops it. By hand, 8 sample events took me 7 minutes 3 seconds (I timed it, standing in for her); the projection comes in my numbers note on Day 5. Case study, user guide and the code: links below.
+An AI worker that suggests where each evening event goes on a local events site (highlight, regular listing or left off), for Maria, an events-editor persona I defined, on made-up sample events. It suggests; it never approves: every placement waits for my tap, and one switch stops it. By hand, 8 sample events took me 7 minutes 3 seconds (I timed it, standing in for her). At her made-up volume of up to 100 events a week, I project at most about 22 minutes a week back, if she works at my pace, on events as tidy as mine, and one small batch each way is typical. Case study, user guide and the code: links below.
 
-Read more: [the case study](CASE-STUDY.md) · [the user guide](USER-GUIDE.md) · [the handoff note](docs/handoff/note-for-maria.md) · [the runbook](RUNBOOK.md)
+Read more: [the case study](CASE-STUDY.md) · [the numbers note](NUMBERS-NOTE.md) · [the user guide](USER-GUIDE.md) · [the handoff note](docs/handoff/note-for-maria.md) · [the runbook](RUNBOOK.md)
 
 Every event in this repo is made up and marked `sample` or `test`. No real person's data, ever.
 
