@@ -2,25 +2,25 @@
 
 2026-12-18. Made-up sample events. I timed it, standing in for Maria, a made-up events editor.
 
-## Before (measured)
-8 sample events sorted by hand: **7 min 3 s**, about 53 seconds each. I highlighted a members-only event by mistake.
+**Before (measured):** 8 events sorted by hand in 7:03, about 53 seconds each. I highlighted a members-only event by mistake.
 
-## After (part measured, part estimated)
-A second batch of 8. Measured: reviewing the worker's 8 suggestions took **3 min 32 s**. Estimated: it set 2 aside as unclear, and those still need a person, about 1 min 46 s more at my by-hand pace. **About 5 min 18 s in all.**
+**After:** a second batch of 8. Reviewing the worker's suggestions took 3:32 (measured). It set 2 aside for a person: about 1:46 more at my by-hand pace (estimated). Total 5:18.
 
-## Projection (nobody timed this)
-Maria's list is up to 100 events, once a week. That number is part of her made-up story, from my scoping doc. At 100: about 88 minutes by hand, about 66 with the worker. **At most about 22 minutes a week back**, if she sorts at my pace (I'm not her), on events as tidy as mine (real ones won't be), and if one batch each way is typical (it's a small sample).
+**Projection (nobody timed this):** 7:03 − 5:18 = 1:45 saved per 8 events. Maria's list is up to 100 a week, a number I made up with her. 100 ÷ 8 = 12.5 rounds × 1:45 = about 22 minutes a week.
 
-Why "at most": the review cards don't show the audience or the listing text, so I checked less than I did by hand. And if the worker had set aside 4 of the 8 instead of 2, the saving would be gone.
+**The claim:** the sorter would give Maria at most about 22 minutes a week back, if she sorts at my pace (I'm not her), on events as tidy as my samples (real ones won't be), and if one batch each way is typical (it's a small sample). "At most", because the review cards leave out the audience and listing text, so I checked less than I did by hand.
 
-## Ops numbers and accuracy (counted from the log)
-**Live system, Nov 29 to Dec 18, a testing period:** 21 runs, 8 of them started by the schedule. A ninth scheduled run, on Dec 10, was turned away at the door by a wrong saved key. 4 alerts sent, all from drills or test records. On sample events: 10 suggestions approved, 3 rejected, 6 waiting.
+**Ops numbers (counted, Dec 6 to Dec 18, live and test copy together):**
+- Runs: 37, but I started 23 of them while testing; the schedule started about 14.
+- Approved: 17, but 5 were test records.
+- Rejected: 201, but 195 were clean-up after drills.
+- Alerts: 8 sent, but all came from drills or test records.
+- Failures: 3, but the app's log shows none of them; I found them in the run history. None since Dec 11.
 
-**This batch (on the test copy):** I approved 4 of 8 and rejected 4. Two rejections were the set-asides, which can only be rejected. The other two were correct leave-offs: I tapped Reject meaning "keep this event off the site", but the button means "the worker is wrong". The button's wording is on my fix list.
+**Accuracy (disagreement, not who was right):** of the 8 suggestions in this batch, I rejected 4 and changed 0. Two were the set-asides, which can only be rejected. The other two were correct leave-offs: I misread the Reject button.
 
-**Against my written rules:** all 8 matched, checked after the review. That's one small batch of tidy, made-up events, not proof that it's accurate.
-
-## What survives
-Even if every guess above is off, the worker does the sorting and a person still decides. In this batch, it caught a members-only event, the kind I missed by hand.
+**What survives:** the worker sorts, a person still decides, and it caught a members-only event, the kind I missed by hand.
 
 **To check it:** time the person who does the job, on real listings, with permission, for a few weeks.
+
+**Worth an hour a week if:** the list were about 275 events, or each event took about 2½ minutes by hand, or the worker took two-thirds of the work instead of a quarter.
